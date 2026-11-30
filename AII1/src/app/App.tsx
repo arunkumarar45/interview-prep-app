@@ -476,12 +476,19 @@ function getAuthRedirectUrl(suffix = ""): string {
 }
 
 async function signInWithGoogle() {
-  await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: getAuthRedirectUrl(),
-    },
-  });
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: getAuthRedirectUrl(),
+      },
+    });
+    if (error) {
+      alert(`Google Sign-In failed: ${error.message}`);
+    }
+  } catch (err: unknown) {
+    alert(`Could not connect to authentication provider: ${(err as Error)?.message || "Please check your network or try again."}`);
+  }
 }
 
 function LandingScreen({
