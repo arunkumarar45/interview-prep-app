@@ -1,0 +1,14 @@
+# Robots.txt for InterviewPrep AI
+# Canonical Domain: https://interviewprepai.me
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /profile
+Disallow: /reset-password
+Disallow: /quiz-progress
+Disallow: /interview-live
+
+Sitemap: https://interviewprepai.me/sitemap.xml

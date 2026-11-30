@@ -12,6 +12,7 @@
 import { Router, Request, Response } from "express";
 import { supabaseAdmin } from "../lib/supabase";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
+import { handleAIError } from "../lib/ai/aiErrorHandler";
 
 const router = Router();
 
@@ -118,15 +119,7 @@ Rules:
 
     res.json({ questions: validated });
   } catch (err) {
-    console.error(
-      JSON.stringify({
-        level: "ERROR",
-        route: "quiz/generate",
-        message: (err as Error).message?.slice(0, 200),
-        requestId: req.requestId,
-      })
-    );
-    res.status(502).json({ error: "Failed to generate quiz. Please try again." });
+    handleAIError(err, res, "quiz/generate", req.requestId);
   }
 });
 

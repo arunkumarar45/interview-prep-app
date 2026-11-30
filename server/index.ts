@@ -19,9 +19,11 @@ import aiCredentialsRouter from "./routes/aiCredentials";
 
 // ─── Startup guard ────────────────────────────────────────────────────────────
 // Fail fast with a clear message rather than cryptic runtime errors later.
+// Note: GEMINI_API_KEY is NOT a server requirement because this application
+// strictly enforces Bring-Your-Own-Key (BYOK). All AI requests consume the
+// individual user's stored and encrypted API key from Google AI Studio.
 
 const REQUIRED_ENV = [
-  "GEMINI_API_KEY",
   "SUPABASE_URL",
   "SUPABASE_SERVICE_ROLE_KEY",
   "CREDENTIAL_ENCRYPTION_KEY",
@@ -50,7 +52,7 @@ app.use(helmet());
 // CORS_ORIGINS is a comma-separated list of allowed origins.
 // Example: http://localhost:5173,https://interviewprep.example.com
 
-const rawOrigins = process.env.CORS_ORIGINS ?? "http://localhost:5173,http://localhost:4173";
+const rawOrigins = process.env.CORS_ORIGINS ?? "https://interviewprepai.me,http://localhost:5173,http://localhost:4173";
 const allowedOrigins = rawOrigins
   .split(",")
   .map((o) => o.trim())
@@ -61,8 +63,16 @@ app.use(
     origin: (origin, callback) => {
       // Allow requests with no origin (server-to-server, mobile, curl in dev)
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error(`CORS: origin '${origin}' is not allowed`));
+      const isAllowed = allowedOrigins.some((allowed) => {
+        if (allowed === origin) return true;
+        if (allowed.includes("*")) {
+          const pattern = new RegExp("^" + allowed.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*") + "$");
+          return pattern.test(origin);
+        }
+        return false;
+      });
+      if (isAllowed) return callback(null, true);
+      callback(null, false);
     },
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],

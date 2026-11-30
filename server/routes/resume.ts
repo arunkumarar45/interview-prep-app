@@ -20,6 +20,7 @@ import multer from "multer";
 import pdfParse from "pdf-parse";
 import { PDFDocument, StandardFonts, rgb, PDFPage } from "pdf-lib";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
+import { handleAIError } from "../lib/ai/aiErrorHandler";
 import { extractRepoContext, RepoExtractionError, ZIP_MAX_BYTES } from "../lib/repoAnalyzer";
 import { supabaseAdmin } from "../lib/supabase";
 
@@ -165,8 +166,7 @@ RULES: Do NOT fabricate data not present in the text. If a field is missing, set
 
       res.json(result);
     } catch (err) {
-      console.error(JSON.stringify({ level: "ERROR", route: "resume/extract-reference", message: (err as Error).message?.slice(0, 200), requestId: req.requestId }));
-      res.status(502).json({ error: "Failed to analyze reference resume. Please try again." });
+      handleAIError(err, res, "resume/extract-reference", req.requestId);
     }
   }
 );
@@ -233,8 +233,7 @@ CRITICAL RULES:
         res.status(err.statusCode).json({ error: err.message });
         return;
       }
-      console.error(JSON.stringify({ level: "ERROR", route: "resume/project-from-repo", message: (err as Error).message?.slice(0, 200), requestId: req.requestId }));
-      res.status(502).json({ error: "Failed to extract project bullets from repository." });
+      handleAIError(err, res, "resume/project-from-repo", req.requestId);
     }
   }
 );
@@ -291,8 +290,7 @@ Return a JSON object matching the exact input shape (ResumeFormData). CRITICAL R
 
     res.json({ generatedContent: result });
   } catch (err) {
-    console.error(JSON.stringify({ level: "ERROR", route: "resume/generate", message: (err as Error).message?.slice(0, 200), requestId: req.requestId }));
-    res.status(502).json({ error: "Failed to generate resume content. Please try again." });
+    handleAIError(err, res, "resume/generate", req.requestId);
   }
 });
 
@@ -1146,13 +1144,7 @@ IMPORTANT:
 
     res.json({ results: validated });
   } catch (err) {
-    console.error(JSON.stringify({
-      level: "ERROR",
-      route: "resume/validate-claims",
-      message: (err as Error).message?.slice(0, 200),
-      requestId: req.requestId,
-    }));
-    res.status(502).json({ error: "Failed to validate claims. Please try again." });
+    handleAIError(err, res, "resume/validate-claims", req.requestId);
   }
 });
 

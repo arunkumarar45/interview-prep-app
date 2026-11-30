@@ -17,6 +17,7 @@
 import { Router, Request, Response } from "express";
 import multer from "multer";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
+import { handleAIError } from "../lib/ai/aiErrorHandler";
 import {
   extractRepoContext,
   RepoExtractionError,
@@ -279,15 +280,7 @@ router.post(
         res.status(err.statusCode).json({ error: err.message });
         return;
       }
-      console.error(
-        JSON.stringify({
-          level: "ERROR",
-          route: "project/analyze",
-          message: (err as Error).message?.slice(0, 200),
-          requestId: req.requestId,
-        })
-      );
-      res.status(502).json({ error: "Failed to analyze project. Please try again." });
+      handleAIError(err, res, "project/analyze", req.requestId);
     }
   }
 );
@@ -423,13 +416,7 @@ Output ONLY the JSON object.`;
       followUpQuestion: typeof result.followUpQuestion === "string" ? result.followUpQuestion : "How would you improve this implementation?",
     });
   } catch (err) {
-    console.error(JSON.stringify({
-      level: "ERROR",
-      route: "project/evaluate-question",
-      message: (err as Error).message?.slice(0, 200),
-      requestId: req.requestId,
-    }));
-    res.status(502).json({ error: "Failed to evaluate project question answer." });
+    handleAIError(err, res, "project/evaluate-question", req.requestId);
   }
 });
 
@@ -533,13 +520,7 @@ Output ONLY the JSON object.`;
           ],
     });
   } catch (err) {
-    console.error(JSON.stringify({
-      level: "ERROR",
-      route: "project/evaluate-pitch",
-      message: (err as Error).message?.slice(0, 200),
-      requestId: req.requestId,
-    }));
-    res.status(502).json({ error: "Failed to evaluate project pitch." });
+    handleAIError(err, res, "project/evaluate-pitch", req.requestId);
   }
 });
 

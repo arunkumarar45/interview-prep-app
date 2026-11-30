@@ -20,9 +20,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
-      - key: GEMINI_API_KEY
-        sync: false
       - key: CREDENTIAL_ENCRYPTION_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: https://interviewprepai.me
+        value: https://interviewprepai.me,https://*.vercel.app,http://localhost:3000

@@ -20,6 +20,7 @@ import { evaluateTechnical } from "../evaluation/technicalEvaluator";
 import { evaluateHR } from "../evaluation/hrEvaluator";
 import type { QuestionBlueprint } from "../lib/questionBlueprint";
 import { resolveMisconception } from "../lib/masteryEngine";
+import { handleAIError } from "../lib/ai/aiErrorHandler";
 
 const router = Router();
 
@@ -141,15 +142,7 @@ router.post(
         adaptiveReason: adaptiveContext.reason,
       });
     } catch (err) {
-      console.error(
-        JSON.stringify({
-          level: "ERROR",
-          route: "interview/question",
-          message: (err as Error).message?.slice(0, 200),
-          requestId: req.requestId,
-        })
-      );
-      res.status(502).json({ error: "Failed to generate interview question. Please try again." });
+      handleAIError(err, res, "interview/question", req.requestId);
     }
   }
 );
@@ -237,15 +230,7 @@ router.post(
         res.json(evaluation);
       }
     } catch (err) {
-      console.error(
-        JSON.stringify({
-          level: "ERROR",
-          route: "interview/evaluate",
-          message: (err as Error).message?.slice(0, 200),
-          requestId: req.requestId,
-        })
-      );
-      res.status(502).json({ error: "Failed to evaluate answer. Please try again." });
+      handleAIError(err, res, "interview/evaluate", req.requestId);
     }
   }
 );

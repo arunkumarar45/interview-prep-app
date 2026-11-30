@@ -1,15 +1,18 @@
 // routes/quiz-pdf.ts
-// POST /api/quiz/pdf — extract text from an uploaded PDF, generate quiz via Gemini.
+// POST /api/quiz/pdf — extract text from an uploaded PDF, generate quiz via BYOK Gemini.
 //
-// Security:
+// Security & BYOK:
+//  - Strictly uses authenticated user's BYOK Gemini key via getProviderForUser.
 //  - Prompt injection defense: PDF text is in DATA section, not instruction section.
 //  - Per-request structured logging with requestId.
 //  - Runtime validation of difficulty and count fields.
+//  - Safe error handling without leaking internal keys or secrets.
 
 import { Router, Request, Response } from "express";
 import multer from "multer";
 import pdfParse from "pdf-parse";
-import { callGeminiJSON } from "../lib/gemini";
+import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
+import { handleAIError } from "../lib/ai/aiErrorHandler";
 import type { QuizQuestion } from "./quiz";
 
 const router = Router();
@@ -82,7 +85,7 @@ router.post(
       return;
     }
 
-    // Truncate to stay within ~8 k token context for the notes portion
+    // Truncate to stay within context limit
     const truncated = noteText.slice(0, 24_000);
 
     // ── 2. Generate questions ─────────────────────────────────────────────────
@@ -115,7 +118,14 @@ Rules:
 - Output ONLY the JSON array — no markdown, no commentary.`;
 
     try {
-      const questions = await callGeminiJSON<QuizQuestion[]>(prompt);
+      const { provider, isByok } = await getProviderForUser(req.userId);
+      const questions = await callWithUsageTracking<QuizQuestion[]>(
+        req.userId,
+        provider,
+        isByok,
+        prompt,
+        { operation: "quiz/pdf" }
+      );
 
       if (!Array.isArray(questions) || questions.length === 0) {
         res.status(502).json({ error: "AI returned an unexpected response shape" });
@@ -141,17 +151,7 @@ Rules:
 
       res.json({ questions: validated });
     } catch (err) {
-      console.error(
-        JSON.stringify({
-          level: "ERROR",
-          route: "quiz/pdf",
-          message: (err as Error).message?.slice(0, 200),
-          requestId: req.requestId,
-        })
-      );
-      res.status(502).json({
-        error: "Failed to generate questions from your PDF. Please try again.",
-      });
+      handleAIError(err, res, "quiz/pdf", req.requestId);
     }
   }
 );

@@ -38,6 +38,17 @@ import {
 import { HelpScreen } from "./components/help/HelpScreen";
 import { OnboardingModal } from "./components/onboarding/OnboardingModal";
 import { ResetPasswordScreen } from "./components/auth/ResetPasswordScreen";
+import { PrivacyPolicyModal } from "./components/legal/PrivacyPolicyModal";
+import { TermsOfServiceModal } from "./components/legal/TermsOfServiceModal";
+import { ContactModal } from "./components/legal/ContactModal";
+import { ApiKeyRequiredModal } from "./components/settings/ApiKeyRequiredModal";
+import {
+  AiMockInterviewLanding,
+  ResumeAnalyzerLanding,
+  TechnicalPracticeLanding,
+  ProjectDefenseLanding,
+} from "./components/seo/SeoLandingScreens";
+import { analytics } from "../lib/analytics";
 import { calculateQuizScore } from "../lib/scoring";
 import {
   TOPIC_REGISTRY,
@@ -106,7 +117,8 @@ type Screen =
   | "project-upload" | "project-results" | "project-question-practice" | "project-pitch-practice"
   | "history" | "profile" | "settings"
   | "resume-home" | "resume-upload" | "resume-gallery" | "resume-editor"
-  | "help" | "reset-password";
+  | "help" | "reset-password"
+  | "seo-mock-interview" | "seo-resume-analyzer" | "seo-technical-practice" | "seo-project-defense";
 
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -472,7 +484,17 @@ async function signInWithGoogle() {
   });
 }
 
-function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
+function LandingScreen({
+  navigate,
+  onOpenPrivacy,
+  onOpenTerms,
+  onOpenContact,
+}: {
+  navigate: (s: Screen) => void;
+  onOpenPrivacy?: () => void;
+  onOpenTerms?: () => void;
+  onOpenContact?: () => void;
+}) {
   return (
     <div className="min-h-screen bg-[#060d1f] text-white overflow-hidden">
       {/* Ambient glow */}
@@ -505,15 +527,15 @@ function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
       <section className="relative z-10 max-w-5xl mx-auto px-4 sm:px-10 pt-16 sm:pt-24 pb-16 sm:pb-20 text-center">
         <div className="inline-flex items-center gap-2 bg-[#4f6ef7]/10 border border-[#4f6ef7]/20 rounded-full px-4 py-1.5 text-sm text-[#818cf8] mb-8">
           <Sparkles className="w-3.5 h-3.5" />
-          AI-powered interview practice for CS students
+          AI-powered interview practice &amp; career acceleration for engineers
         </div>
         <h1 className="font-['Plus_Jakarta_Sans'] text-5xl lg:text-6xl font-extrabold text-white leading-[1.1] mb-6">
           Practice real interviews.<br />
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#4f6ef7] to-[#2dd4bf]">Get AI feedback.</span><br />
-          Land your dream job.
+          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#4f6ef7] to-[#2dd4bf]">Get instant AI feedback.</span><br />
+          Land your dream tech role.
         </h1>
         <p className="text-lg text-white/50 max-w-2xl mx-auto mb-10 leading-relaxed">
-          Master technical and HR interviews with an AI that gives you personalized feedback, identifies weak areas, and helps you improve with every session.
+          Master computer science fundamentals, simulate adaptive voice/text mock interviews, defend your GitHub code, and build ATS-ready resumes — powered privately by your own Gemini API key.
         </p>
         <div className="flex flex-col items-center gap-3">
           <button
@@ -533,27 +555,42 @@ function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
       </section>
 
       {/* Features */}
-      <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-10 pb-24">
+      <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-10 pb-20">
         <div className="text-center mb-14">
-          <h2 className="font-['Plus_Jakarta_Sans'] text-3xl font-bold text-white mb-3">Everything you need to crack it</h2>
-          <p className="text-white/40">Three powerful tools built for your success</p>
+          <h2 className="font-['Plus_Jakarta_Sans'] text-3xl font-bold text-white mb-3">Comprehensive Interview Platform</h2>
+          <p className="text-white/40">Five specialized modules built for software engineers and students</p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[
             {
               icon: BookOpen, color: "#818cf8", bg: "bg-violet-500/10 border-violet-500/15",
-              title: "Core Subject Quizzes",
-              desc: "Upload your own notes or pick from DBMS, OS, CN, OOP, DSA. AI generates adaptive MCQ and short-answer questions tailored to your weak spots.",
+              title: "18 Canonical Topic Quizzes",
+              desc: "Practice DBMS, OS, Computer Networks, OOP, System Design, Java, Spring Boot, DSA and more. Upload your own lecture notes to auto-generate quizzes.",
             },
             {
               icon: Mic2, color: "#2dd4bf", bg: "bg-teal-500/10 border-teal-500/15",
-              title: "Mock Interview Room",
-              desc: "Simulate a real technical or HR interview with an AI interviewer. Get per-answer feedback on accuracy, communication, and filler word usage.",
+              title: "Adaptive Mock Interview Room",
+              desc: "Simulate real technical or behavioral interviews with speech input. Get scoring on technical accuracy, clarity, and filler words.",
             },
             {
               icon: Code2, color: "#60a5fa", bg: "bg-blue-500/10 border-blue-500/15",
-              title: "Project Analyzer",
-              desc: "Upload your GitHub repo or ZIP. AI extracts your tech stack, generates a 2-minute pitch script, and predicts interview questions about your project.",
+              title: "Project & Repo Defense",
+              desc: "Upload a GitHub repo or ZIP. AI extracts architecture, generates a 2-minute pitch, and poses defense questions grounded in your actual code.",
+            },
+            {
+              icon: FileText, color: "#34d399", bg: "bg-emerald-500/10 border-emerald-500/15",
+              title: "ATS-Safe Resume Studio",
+              desc: "Build recruiter-approved resumes with Classic, Modern, or Compact layouts. AI polishes bullets with action verbs; live ATS audit ensures compliance.",
+            },
+            {
+              icon: Brain, color: "#f59e0b", bg: "bg-amber-500/10 border-amber-500/15",
+              title: "Candidate Intelligence",
+              desc: "Track competency scores across domains, detect persistent misconceptions, and receive personalized remediation to close skill gaps.",
+            },
+            {
+              icon: Shield, color: "#a78bfa", bg: "bg-purple-500/10 border-purple-500/15",
+              title: "100% BYOK Security",
+              desc: "Zero subscription fees. Connect your personal Gemini key from Google AI Studio. Stored with AES-256-GCM encryption; never shared.",
             },
           ].map(({ icon: Icon, color, bg, title, desc }) => (
             <div key={title} className={`bg-[#0d1730] border rounded-2xl p-7 hover:border-white/15 transition-all duration-300 group`}>
@@ -567,15 +604,32 @@ function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
         </div>
       </section>
 
+      {/* BYOK Privacy Callout */}
+      <section className="relative z-10 max-w-4xl mx-auto px-4 sm:px-10 pb-20">
+        <div className="bg-[#0a1428] border border-emerald-500/20 rounded-3xl p-8 sm:p-10 flex flex-col sm:flex-row items-center gap-6">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+            <Shield className="w-7 h-7 text-emerald-400" />
+          </div>
+          <div className="space-y-2 text-center sm:text-left">
+            <h3 className="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">
+              Strict Bring-Your-Own-Key (BYOK) Architecture
+            </h3>
+            <p className="text-sm text-white/60 leading-relaxed">
+              InterviewPrep AI never sells your data, charges hidden AI fees, or pools API quotas. You configure your own free Gemini API key from Google AI Studio. Keys are encrypted server-side using AES-256-GCM and only decrypted in-memory during active requests.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Key capability callouts */}
       <section className="relative z-10 border-y border-white/5 py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-10">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             {[
-              { num: "5 Topics", label: "Core CS subjects" },
-              { num: "3 Modes", label: "Technical, HR & Project" },
-              { num: "Real AI", label: "Powered by Gemini" },
-              { num: "Free", label: "No credit card needed" },
+              { num: "18 Domains", label: "Canonical CS subjects" },
+              { num: "4 Modes", label: "Technical, HR, Project & Resume" },
+              { num: "BYOK Gemini", label: "Zero subscription fees" },
+              { num: "AES-256", label: "Encrypted key storage" },
             ].map(({ num, label }) => (
               <div key={label}>
                 <div className="font-['Plus_Jakarta_Sans'] text-3xl font-extrabold text-white mb-1">{num}</div>
@@ -587,7 +641,7 @@ function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
       </section>
 
       {/* CTA */}
-      <section className="relative z-10 max-w-3xl mx-auto px-10 pb-24 text-center">
+      <section className="relative z-10 max-w-3xl mx-auto px-10 py-24 text-center">
         <div className="bg-gradient-to-br from-[#0d1730] to-[#0a1428] border border-[#4f6ef7]/20 rounded-3xl p-14">
           <h2 className="font-['Plus_Jakarta_Sans'] text-3xl font-bold text-white mb-3">Ready to ace your next interview?</h2>
           <p className="text-white/40 mb-8">Free to use. No credit card required. Start practicing in seconds.</p>
@@ -608,12 +662,27 @@ function LandingScreen({ navigate }: { navigate: (s: Screen) => void }) {
 
       {/* Footer */}
       <footer className="relative z-10 border-t border-white/5 py-8 px-4 sm:px-10">
-        <div className="max-w-6xl mx-auto flex items-center justify-between text-sm text-white/30">
-          <span>© 2025 InterviewPrep AI. All rights reserved.</span>
-          <div className="flex gap-5">
-            <a className="hover:text-white/60 cursor-pointer">Privacy</a>
-            <a className="hover:text-white/60 cursor-pointer">Terms</a>
-            <a className="hover:text-white/60 cursor-pointer">Contact</a>
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-white/40">
+          <span>© 2026 InterviewPrep AI. All rights reserved.</span>
+          <div className="flex gap-6">
+            <button
+              onClick={onOpenPrivacy}
+              className="hover:text-white transition-colors cursor-pointer text-sm bg-transparent border-0 p-0 text-white/50"
+            >
+              Privacy Policy
+            </button>
+            <button
+              onClick={onOpenTerms}
+              className="hover:text-white transition-colors cursor-pointer text-sm bg-transparent border-0 p-0 text-white/50"
+            >
+              Terms of Service
+            </button>
+            <button
+              onClick={onOpenContact}
+              className="hover:text-white transition-colors cursor-pointer text-sm bg-transparent border-0 p-0 text-white/50"
+            >
+              Contact &amp; Support
+            </button>
           </div>
         </div>
       </footer>
@@ -4249,19 +4318,54 @@ export default function App() {
   const [resumeTemplateId, setResumeTemplateId] = useState<"classic" | "modern" | "compact">("modern");
   const [resumeSourceMode, setResumeSourceMode] = useState<"reference_upload" | "from_scratch">("from_scratch");
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
+  const [showContactModal, setShowContactModal] = useState(false);
+  const [showApiKeyModal, setShowApiKeyModal] = useState(false);
+  const [apiKeyRequiredMsg, setApiKeyRequiredMsg] = useState<string | null>(null);
 
-  // Listen for global session expiration events dispatched by apiFetch
+  // Listen for global session expiration and BYOK key requirement events dispatched by apiFetch
   useEffect(() => {
     const handleSessionExpired = () => {
       supabase.auth.signOut().catch(() => { });
       setUser(null);
       setScreen("auth");
     };
+
+    const handleKeyRequired = (e: Event) => {
+      const customEvent = e as CustomEvent<{ message?: string }>;
+      setApiKeyRequiredMsg(customEvent.detail?.message ?? null);
+      setShowApiKeyModal(true);
+    };
+
     window.addEventListener("auth:session-expired", handleSessionExpired);
-    return () => window.removeEventListener("auth:session-expired", handleSessionExpired);
+    window.addEventListener("ai:key-required", handleKeyRequired);
+
+    return () => {
+      window.removeEventListener("auth:session-expired", handleSessionExpired);
+      window.removeEventListener("ai:key-required", handleKeyRequired);
+    };
   }, []);
 
   useEffect(() => {
+    // Check initial pathname for deep-linking or SEO landing pages
+    const path = window.location.pathname.toLowerCase().replace(/\/$/, "");
+    if (path === "/ai-mock-interview") {
+      setScreen("seo-mock-interview");
+    } else if (path === "/resume-analyzer") {
+      setScreen("seo-resume-analyzer");
+    } else if (path === "/technical-interview-practice") {
+      setScreen("seo-technical-practice");
+    } else if (path === "/project-interview-preparation") {
+      setScreen("seo-project-defense");
+    } else if (path === "/privacy") {
+      setShowPrivacyModal(true);
+    } else if (path === "/terms") {
+      setShowTermsModal(true);
+    } else if (path === "/contact") {
+      setShowContactModal(true);
+    }
+
     // Check if recovery link was clicked (contains type=recovery in hash or query)
     const hash = window.location.hash || "";
     const query = window.location.search || "";
@@ -4399,7 +4503,14 @@ export default function App() {
 
   // ── Screen map ───────────────────────────────────────────────────────────────
   const screens: Record<Screen, React.ReactNode> = {
-    landing: <LandingScreen navigate={navigate} />,
+    landing: (
+      <LandingScreen
+        navigate={navigate}
+        onOpenPrivacy={() => setShowPrivacyModal(true)}
+        onOpenTerms={() => setShowTermsModal(true)}
+        onOpenContact={() => setShowContactModal(true)}
+      />
+    ),
     auth: <AuthScreen navigate={navigate} />,
     dashboard: <DashboardScreen navigate={navigate} user={user} />,
 
@@ -4598,6 +4709,30 @@ export default function App() {
         onCancel={() => navigate("auth")}
       />
     ),
+    "seo-mock-interview": (
+      <AiMockInterviewLanding
+        onStart={() => navigate(user ? "interview-setup" : "auth")}
+        onHome={() => navigate("landing")}
+      />
+    ),
+    "seo-resume-analyzer": (
+      <ResumeAnalyzerLanding
+        onStart={() => navigate(user ? "resume-home" : "auth")}
+        onHome={() => navigate("landing")}
+      />
+    ),
+    "seo-technical-practice": (
+      <TechnicalPracticeLanding
+        onStart={() => navigate(user ? "quiz-select" : "auth")}
+        onHome={() => navigate("landing")}
+      />
+    ),
+    "seo-project-defense": (
+      <ProjectDefenseLanding
+        onStart={() => navigate(user ? "project-upload" : "auth")}
+        onHome={() => navigate("landing")}
+      />
+    ),
   };
 
   return (
@@ -4622,6 +4757,31 @@ export default function App() {
           }}
         />
       )}
+      <PrivacyPolicyModal
+        isOpen={showPrivacyModal}
+        onClose={() => setShowPrivacyModal(false)}
+      />
+      <TermsOfServiceModal
+        isOpen={showTermsModal}
+        onClose={() => setShowTermsModal(false)}
+      />
+      <ContactModal
+        isOpen={showContactModal}
+        onClose={() => setShowContactModal(false)}
+        onOpenHelp={() => {
+          setShowContactModal(false);
+          navigate("help");
+        }}
+      />
+      <ApiKeyRequiredModal
+        isOpen={showApiKeyModal}
+        message={apiKeyRequiredMsg}
+        onClose={() => setShowApiKeyModal(false)}
+        onOpenSettings={() => {
+          setShowApiKeyModal(false);
+          navigate("settings");
+        }}
+      />
     </div>
   );
 }

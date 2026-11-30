@@ -114,6 +114,21 @@ export async function apiFetch<T>(
         : typeof body?.error?.message === "string"
           ? body.error.message
           : `Request to ${path} failed`;
+
+    const errorCode = body?.error?.code || body?.code;
+    if (
+      errorCode === "NO_API_KEY" ||
+      (response.status === 403 && msg.toLowerCase().includes("api key"))
+    ) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("ai:key-required", {
+            detail: { message: msg },
+          })
+        );
+      }
+    }
+
     throw new Error(msg);
   }
 
@@ -179,6 +194,21 @@ export async function apiFetchBlob(
         : typeof body?.error?.message === "string"
           ? body.error.message
           : `Request to ${path} failed`;
+
+    const errorCode = body?.error?.code || body?.code;
+    if (
+      errorCode === "NO_API_KEY" ||
+      (response.status === 403 && msg.toLowerCase().includes("api key"))
+    ) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("ai:key-required", {
+            detail: { message: msg },
+          })
+        );
+      }
+    }
+
     throw new Error(msg);
   }
 

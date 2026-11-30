@@ -224,11 +224,11 @@ export function AiProviderSettings({ onBack }: AiProviderSettingsProps) {
   // ── Delete a key ──────────────────────────────────────────────────────────
 
   const handleDelete = async (provider: string) => {
-    if (!confirm("Remove your saved Gemini API key? The system will revert to the platform AI key.")) return;
+    if (!confirm("Remove your saved Gemini API key? AI-powered features will be disabled until you configure a new key.")) return;
     setDeleting(provider);
     try {
       await apiFetch(`/api/ai/credentials/${provider}`, { method: "DELETE" });
-      showMsg("success", "API key removed. Platform key will be used instead.");
+      showMsg("success", "API key removed. AI features will require adding an API key.");
       await loadProviders();
     } catch (err) {
       showMsg("error", (err as Error).message || "Failed to remove key.");
@@ -290,10 +290,9 @@ export function AiProviderSettings({ onBack }: AiProviderSettingsProps) {
 
         {/* Title & introduction */}
         <div>
-          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans'] text-white mb-2">Connect Gemini AI</h2>
+          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans'] text-white mb-2">Connect Gemini AI (BYOK)</h2>
           <p className="text-sm text-white/60 leading-relaxed">
-            Some AI features require a Gemini API key. You can create your own key through Google AI Studio.
-            Connecting your personal key gives you higher rate limits and ensures uninterrupted practice.
+            InterviewPrep AI operates on a 100% Bring-Your-Own-Key (BYOK) model. All AI features (quizzes, mock interviews, project code defense, and ATS resume polish) run directly on your own free Google Gemini API key. Your key is stored securely using AES-256-GCM encryption and is never shared or used by anyone else.
           </p>
         </div>
 
@@ -394,8 +393,9 @@ export function AiProviderSettings({ onBack }: AiProviderSettingsProps) {
             ) : savedProvider ? (
               <StatusBadge status={savedProvider.status} />
             ) : (
-              <span className="text-xs text-white/40 bg-white/5 px-2.5 py-1 rounded-full border border-white/10">
-                Using platform key
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">
+                <AlertCircle size={11} />
+                No Key Configured
               </span>
             )}
           </div>
