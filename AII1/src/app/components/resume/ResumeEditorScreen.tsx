@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { apiFetch, apiFetchBlob } from "../../../lib/api";
 import { ClassicTemplate } from "./templates/ClassicTemplate";
 import { ModernTemplate } from "./templates/ModernTemplate";
@@ -7,22 +7,33 @@ import {
   Sparkles,
   Save,
   Download,
+  Upload,
   Plus,
   Trash2,
   ChevronDown,
   ChevronUp,
-  Upload,
-  Github,
   Loader2,
-  AlertCircle,
   CheckCircle2,
   ArrowLeft,
   FileCode,
   ShieldCheck,
-  Check,
   AlertTriangle,
   Lightbulb,
 } from "lucide-react";
+import type { SavedResumeRecord } from "./ResumeHomeScreen";
+import { AtsAuditModal } from "./AtsAuditModal";
+import type {
+  ResumeFormData,
+  ResumeExperienceItem,
+  ResumeEducationItem,
+  ResumeProjectItem,
+  ResumeCertificationItem,
+  ResumeCustomContactField,
+  ResumeCustomSection,
+  ResumeSectionOrder,
+  AtsAuditReport,
+} from "../../../types/resume";
+import { InlineAlert, Tag, Btn, Panel } from "../design/Primitives";
 
 export interface BulletClassification {
   id: string;
@@ -33,17 +44,6 @@ export interface BulletClassification {
   suggestion: string;
 }
 
-import type { SavedResumeRecord } from "./ResumeHomeScreen";
-import { AtsAuditModal } from "./AtsAuditModal";
-import type {
-  ResumeFormData,
-  ResumeExperienceItem,
-  ResumeEducationItem,
-  ResumeProjectItem,
-  ResumeCertificationItem,
-  AtsAuditReport,
-} from "../../../types/resume";
-
 const defaultFormData: ResumeFormData = {
   contactInfo: {
     fullName: "",
@@ -52,6 +52,7 @@ const defaultFormData: ResumeFormData = {
     location: "",
     linkedin: "",
     portfolio: "",
+    customFields: [],
   },
   summary: "",
   experience: [
@@ -79,7 +80,57 @@ const defaultFormData: ResumeFormData = {
   skills: [],
   projects: [],
   certifications: [],
+  customSections: [],
+  sectionOrder: "experienced",
 };
+
+function formatSkillsForInput(skills: string[]): string {
+  const clean = Array.isArray(skills) ? skills.map((s) => s.trim()).filter(Boolean) : [];
+  if (clean.some((s) => /^[^:]{2,32}:\s+\S/.test(s))) {
+    return clean.join("\n");
+  }
+  return clean.join(", ");
+}
+
+function parseSkillsInput(raw: string): string[] {
+  if (raw.includes("\n") || raw.includes(";")) {
+    return raw
+      .split(/[\n;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (/^[^:]{2,32}:\s+\S/.test(raw.trim())) {
+    return raw.trim() ? [raw.trim()] : [];
+  }
+  return raw
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+const INPUT_CLS =
+  "w-full bg-white border border-[#D8D2C8] rounded-lg px-3 py-2 text-xs text-[#24231F] placeholder:text-[#8C887E] focus:outline-none focus:border-[#D96B42] focus:ring-2 focus:ring-[#D96B42]/15";
+
+function buildNormalizedForm(raw?: ResumeFormData | null): ResumeFormData {
+  const src = raw || defaultFormData;
+  return {
+    contactInfo: {
+      ...defaultFormData.contactInfo,
+      ...src.contactInfo,
+      customFields: Array.isArray(src.contactInfo?.customFields)
+        ? src.contactInfo.customFields
+        : [],
+    },
+    summary: src.summary ?? "",
+    experience: Array.isArray(src.experience) ? src.experience : [],
+    education: Array.isArray(src.education) ? src.education : [],
+    skills: Array.isArray(src.skills) ? src.skills : [],
+    projects: Array.isArray(src.projects) ? src.projects : [],
+    certifications: Array.isArray(src.certifications) ? src.certifications : [],
+    customSections: Array.isArray(src.customSections) ? src.customSections : [],
+    sectionOrder: src.sectionOrder === "academic" ? "academic" : "experienced",
+  };
+}
 
 export function ResumeEditorScreen({
   initialResume,
@@ -88,6 +139,7 @@ export function ResumeEditorScreen({
   initialTemplateId = "modern",
   initialSourceMode = "from_scratch",
   onBack,
+  onImportPdf,
 }: {
   initialResume?: SavedResumeRecord | null;
   initialPrefillData?: ResumeFormData | null;
@@ -95,24 +147,51 @@ export function ResumeEditorScreen({
   initialTemplateId?: "classic" | "modern" | "compact";
   initialSourceMode?: "reference_upload" | "from_scratch";
   onBack: () => void;
+  onImportPdf?: () => void;
 }) {
+  const initialData =
+    initialResume?.form_data ||
+    initialResume?.generated_content ||
+    initialPrefillData ||
+    defaultFormData;
+
+  const normalizedInitial = buildNormalizedForm(initialData);
+
   const [resumeId, setResumeId] = useState<string | undefined>(initialResume?.id);
   const [templateId, setTemplateId] = useState<"classic" | "modern" | "compact">(
-    (initialResume?.template_id as any) || initialTemplateId
+    (initialResume?.template_id as "classic" | "modern" | "compact") || initialTemplateId
   );
-  const [sourceMode] = useState<string>(
-    initialResume?.source_mode || initialSourceMode
-  );
+  const [sourceMode] = useState<string>(initialResume?.source_mode || initialSourceMode);
 
-  const [formData, setFormData] = useState<ResumeFormData>(
-    initialResume?.form_data || initialPrefillData || defaultFormData
-  );
-
+  const [formData, setFormData] = useState<ResumeFormData>(normalizedInitial);
   const [generatedContent, setGeneratedContent] = useState<ResumeFormData>(
-    initialResume?.generated_content || initialPrefillData || defaultFormData
+    initialResume?.generated_content
+      ? buildNormalizedForm(initialResume.generated_content)
+      : normalizedInitial
   );
 
-  // Accordion section collapse state
+  useEffect(() => {
+    const src =
+      initialResume?.form_data ||
+      initialResume?.generated_content ||
+      initialPrefillData ||
+      defaultFormData;
+    const nextForm = buildNormalizedForm(src);
+    const nextGen = initialResume?.generated_content
+      ? buildNormalizedForm(initialResume.generated_content)
+      : nextForm;
+    setResumeId(initialResume?.id);
+    setTemplateId(
+      (initialResume?.template_id as "classic" | "modern" | "compact") || initialTemplateId
+    );
+    setFormData(nextForm);
+    setGeneratedContent(nextGen);
+    setSkillsText(formatSkillsForInput(nextForm.skills));
+  }, [initialResume, initialPrefillData, initialTemplateId]);
+
+  // Mobile View Mode Toggle (< lg)
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
+
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     contact: true,
     summary: true,
@@ -121,13 +200,13 @@ export function ResumeEditorScreen({
     skills: true,
     projects: true,
     certifications: false,
+    custom: false,
   });
 
   const toggleSection = (sec: string) => {
     setOpenSections((prev) => ({ ...prev, [sec]: !prev[sec] }));
   };
 
-  // UI state
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -136,7 +215,7 @@ export function ResumeEditorScreen({
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Repo project import modal/drawer state
+  // Repo project import state
   const [repoMode, setRepoMode] = useState<"zip" | "github">("zip");
   const [repoFile, setRepoFile] = useState<File | null>(null);
   const [githubUrl, setGithubUrl] = useState("");
@@ -144,27 +223,77 @@ export function ResumeEditorScreen({
   const [repoError, setRepoError] = useState<string | null>(null);
   const [showRepoImport, setShowRepoImport] = useState(false);
 
-  // Update handlers
-  const updateContact = (key: keyof typeof formData.contactInfo, value: string) => {
+  // ATS Readability Check modal state
+  const [atsReport, setAtsReport] = useState<AtsAuditReport | null>(null);
+  const [runningAtsCheck, setRunningAtsCheck] = useState(false);
+  const [showAtsModal, setShowAtsModal] = useState(false);
+
+  // Sync helper
+  const commitFormData = (updater: (prev: ResumeFormData) => ResumeFormData) => {
     setFormData((prev) => {
-      const next = {
-        ...prev,
-        contactInfo: { ...prev.contactInfo, [key]: value },
-      };
+      const next = updater(prev);
       setGeneratedContent(next);
       return next;
     });
+  };
+
+  // Contact
+  const updateContact = (
+    key: "fullName" | "email" | "phone" | "location" | "linkedin" | "portfolio",
+    value: string
+  ) => {
+    commitFormData((prev) => ({
+      ...prev,
+      contactInfo: { ...prev.contactInfo, [key]: value },
+    }));
+  };
+
+  const addCustomContactField = () => {
+    const newField: ResumeCustomContactField = {
+      id: `cf-${Date.now()}`,
+      label: "",
+      value: "",
+    };
+    commitFormData((prev) => ({
+      ...prev,
+      contactInfo: {
+        ...prev.contactInfo,
+        customFields: [...(prev.contactInfo.customFields ?? []), newField],
+      },
+    }));
+  };
+
+  const updateCustomContactField = (
+    id: string,
+    field: "label" | "value",
+    val: string
+  ) => {
+    commitFormData((prev) => ({
+      ...prev,
+      contactInfo: {
+        ...prev.contactInfo,
+        customFields: (prev.contactInfo.customFields ?? []).map((cf) =>
+          cf.id === id ? { ...cf, [field]: val } : cf
+        ),
+      },
+    }));
+  };
+
+  const removeCustomContactField = (id: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      contactInfo: {
+        ...prev.contactInfo,
+        customFields: (prev.contactInfo.customFields ?? []).filter((cf) => cf.id !== id),
+      },
+    }));
   };
 
   const updateSummary = (val: string) => {
-    setFormData((prev) => {
-      const next = { ...prev, summary: val };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({ ...prev, summary: val }));
   };
 
-  // Experience handlers
+  // Experience
   const addExperience = () => {
     const newItem: ResumeExperienceItem = {
       id: `exp-${Date.now()}`,
@@ -175,76 +304,54 @@ export function ResumeEditorScreen({
       endDate: "",
       bullets: [""],
     };
-    setFormData((prev) => {
-      const next = { ...prev, experience: [...prev.experience, newItem] };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({ ...prev, experience: [...prev.experience, newItem] }));
   };
 
   const removeExperience = (id: string) => {
-    setFormData((prev) => {
-      const next = { ...prev, experience: prev.experience.filter((e) => e.id !== id) };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      experience: prev.experience.filter((e) => e.id !== id),
+    }));
   };
 
   const updateExpField = (id: string, field: keyof ResumeExperienceItem, val: any) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        experience: prev.experience.map((e) => (e.id === id ? { ...e, [field]: val } : e)),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      experience: prev.experience.map((e) => (e.id === id ? { ...e, [field]: val } : e)),
+    }));
   };
 
   const addExpBullet = (expId: string) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        experience: prev.experience.map((e) =>
-          e.id === expId ? { ...e, bullets: [...e.bullets, ""] } : e
-        ),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      experience: prev.experience.map((e) =>
+        e.id === expId ? { ...e, bullets: [...e.bullets, ""] } : e
+      ),
+    }));
   };
 
   const updateExpBullet = (expId: string, bIdx: number, val: string) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        experience: prev.experience.map((e) => {
-          if (e.id !== expId) return e;
-          const nextBullets = [...e.bullets];
-          nextBullets[bIdx] = val;
-          return { ...e, bullets: nextBullets };
-        }),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      experience: prev.experience.map((e) => {
+        if (e.id !== expId) return e;
+        const nextBullets = [...e.bullets];
+        nextBullets[bIdx] = val;
+        return { ...e, bullets: nextBullets };
+      }),
+    }));
   };
 
   const removeExpBullet = (expId: string, bIdx: number) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        experience: prev.experience.map((e) => {
-          if (e.id !== expId) return e;
-          return { ...e, bullets: e.bullets.filter((_, i) => i !== bIdx) };
-        }),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      experience: prev.experience.map((e) =>
+        e.id === expId ? { ...e, bullets: e.bullets.filter((_, i) => i !== bIdx) } : e
+      ),
+    }));
   };
 
-  // Education handlers
+  // Education
   const addEducation = () => {
     const newItem: ResumeEducationItem = {
       id: `edu-${Date.now()}`,
@@ -255,43 +362,36 @@ export function ResumeEditorScreen({
       endDate: "",
       gpa: "",
     };
-    setFormData((prev) => {
-      const next = { ...prev, education: [...prev.education, newItem] };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({ ...prev, education: [...prev.education, newItem] }));
   };
 
   const removeEducation = (id: string) => {
-    setFormData((prev) => {
-      const next = { ...prev, education: prev.education.filter((e) => e.id !== id) };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      education: prev.education.filter((e) => e.id !== id),
+    }));
   };
 
   const updateEduField = (id: string, field: keyof ResumeEducationItem, val: string) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        education: prev.education.map((e) => (e.id === id ? { ...e, [field]: val } : e)),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      education: prev.education.map((e) => (e.id === id ? { ...e, [field]: val } : e)),
+    }));
   };
 
-  // Skills handlers
-  const updateSkills = (val: string) => {
-    const arr = val.split(",").map((s) => s.trim()).filter(Boolean);
-    setFormData((prev) => {
-      const next = { ...prev, skills: arr };
-      setGeneratedContent(next);
-      return next;
-    });
+  // Skills
+  const [skillsText, setSkillsText] = useState(formatSkillsForInput(normalizedInitial.skills));
+  const handleSkillsChange = (val: string) => {
+    setSkillsText(val);
+    const arr = parseSkillsInput(val);
+    commitFormData((prev) => ({ ...prev, skills: arr }));
   };
 
-  // Projects handlers
+  const handleSectionOrderChange = (order: ResumeSectionOrder) => {
+    commitFormData((prev) => ({ ...prev, sectionOrder: order }));
+  };
+
+  // Projects
   const addManualProject = () => {
     const newItem: ResumeProjectItem = {
       id: `proj-${Date.now()}`,
@@ -300,57 +400,150 @@ export function ResumeEditorScreen({
       bullets: [""],
       source: "manual",
     };
-    setFormData((prev) => {
-      const next = { ...prev, projects: [...prev.projects, newItem] };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({ ...prev, projects: [...prev.projects, newItem] }));
   };
 
   const removeProject = (id: string) => {
-    setFormData((prev) => {
-      const next = { ...prev, projects: prev.projects.filter((p) => p.id !== id) };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      projects: prev.projects.filter((p) => p.id !== id),
+    }));
   };
 
   const updateProjField = (id: string, field: keyof ResumeProjectItem, val: any) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        projects: prev.projects.map((p) => (p.id === id ? { ...p, [field]: val } : p)),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => (p.id === id ? { ...p, [field]: val } : p)),
+    }));
+  };
+
+  const addProjBullet = (projId: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projId ? { ...p, bullets: [...p.bullets, ""] } : p
+      ),
+    }));
   };
 
   const updateProjBullet = (projId: string, bIdx: number, val: string) => {
-    setFormData((prev) => {
-      const next = {
-        ...prev,
-        projects: prev.projects.map((p) => {
-          if (p.id !== projId) return p;
-          const nextBullets = [...p.bullets];
-          nextBullets[bIdx] = val;
-          return { ...p, bullets: nextBullets };
-        }),
-      };
-      setGeneratedContent(next);
-      return next;
-    });
+    commitFormData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) => {
+        if (p.id !== projId) return p;
+        const nextBullets = [...p.bullets];
+        nextBullets[bIdx] = val;
+        return { ...p, bullets: nextBullets };
+      }),
+    }));
   };
 
-  // Auto-fill project from repo handler
+  const removeProjBullet = (projId: string, bIdx: number) => {
+    commitFormData((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projId ? { ...p, bullets: p.bullets.filter((_, i) => i !== bIdx) } : p
+      ),
+    }));
+  };
+
+  // Certifications
+  const addCertification = () => {
+    const newItem: ResumeCertificationItem = {
+      id: `cert-${Date.now()}`,
+      name: "",
+      issuer: "",
+      date: "",
+    };
+    commitFormData((prev) => ({
+      ...prev,
+      certifications: [...prev.certifications, newItem],
+    }));
+  };
+
+  const removeCertification = (id: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      certifications: prev.certifications.filter((c) => c.id !== id),
+    }));
+  };
+
+  const updateCertField = (id: string, field: keyof ResumeCertificationItem, val: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      certifications: prev.certifications.map((c) => (c.id === id ? { ...c, [field]: val } : c)),
+    }));
+  };
+
+  // Custom / Extra Sections
+  const addCustomSection = (presetTitle = "") => {
+    const newSec: ResumeCustomSection = {
+      id: `sec-${Date.now()}`,
+      title: presetTitle,
+      items: [""],
+    };
+    setOpenSections((prev) => ({ ...prev, custom: true }));
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: [...(prev.customSections ?? []), newSec],
+    }));
+  };
+
+  const removeCustomSection = (id: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: (prev.customSections ?? []).filter((s) => s.id !== id),
+    }));
+  };
+
+  const updateCustomSectionTitle = (id: string, title: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: (prev.customSections ?? []).map((s) =>
+        s.id === id ? { ...s, title } : s
+      ),
+    }));
+  };
+
+  const addCustomSectionItem = (secId: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: (prev.customSections ?? []).map((s) =>
+        s.id === secId ? { ...s, items: [...s.items, ""] } : s
+      ),
+    }));
+  };
+
+  const updateCustomSectionItem = (secId: string, itemIdx: number, val: string) => {
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: (prev.customSections ?? []).map((s) => {
+        if (s.id !== secId) return s;
+        const nextItems = [...s.items];
+        nextItems[itemIdx] = val;
+        return { ...s, items: nextItems };
+      }),
+    }));
+  };
+
+  const removeCustomSectionItem = (secId: string, itemIdx: number) => {
+    commitFormData((prev) => ({
+      ...prev,
+      customSections: (prev.customSections ?? []).map((s) =>
+        s.id === secId ? { ...s, items: s.items.filter((_, i) => i !== itemIdx) } : s
+      ),
+    }));
+  };
+
+  // Repo extraction
   const handleExtractProjectFromRepo = async () => {
     setExtractingRepo(true);
     setRepoError(null);
-
     try {
       let body: any;
       if (repoMode === "zip") {
         if (!repoFile) throw new Error("Please select a ZIP file.");
+        if (repoFile.size > 20 * 1024 * 1024) throw new Error("ZIP exceeds 20 MB limit.");
         const fd = new FormData();
         fd.append("zip", repoFile);
         body = fd;
@@ -376,27 +569,21 @@ export function ResumeEditorScreen({
         source: "repo",
       };
 
-      setFormData((prev) => {
-        const next = { ...prev, projects: [newRepoProject, ...prev.projects] };
-        setGeneratedContent(next);
-        return next;
-      });
-
+      commitFormData((prev) => ({ ...prev, projects: [newRepoProject, ...prev.projects] }));
       setShowRepoImport(false);
       setRepoFile(null);
       setGithubUrl("");
     } catch (err: any) {
-      setRepoError(err.message || "Failed to extract project from repository.");
+      setRepoError(err.message || "Failed to extract project details from repository.");
     } finally {
       setExtractingRepo(false);
     }
   };
 
-  // Generate Resume (AI Polish)
+  // AI Polish
   const handleGenerate = async () => {
     setGenerating(true);
     setError(null);
-
     try {
       const res = await apiFetch<{ generatedContent: ResumeFormData }>("/api/resume/generate", {
         method: "POST",
@@ -407,41 +594,40 @@ export function ResumeEditorScreen({
           referenceStructureNote: initialToneNote,
         }),
       });
-
-      setGeneratedContent(res.generatedContent);
+      setGeneratedContent(buildNormalizedForm(res.generatedContent));
+      setFormData(buildNormalizedForm(res.generatedContent));
+      if (Array.isArray(res.generatedContent.skills)) {
+        setSkillsText(formatSkillsForInput(res.generatedContent.skills));
+      }
     } catch (err: any) {
-      setError(err.message || "Failed to generate AI resume polish.");
+      setError(err.message || "Failed to polish resume content.");
     } finally {
       setGenerating(false);
     }
   };
 
-  // Claim Validation & Bullet Audit (Phase 8)
+  // Claim audit
   const handleAuditClaims = async () => {
     setValidatingClaims(true);
     setError(null);
     try {
       const bulletsToValidate: Array<{ id: string; text: string }> = [];
-      if (formData.summary && formData.summary.trim().length > 10) {
+      if (formData.summary?.trim().length > 10) {
         bulletsToValidate.push({ id: "summary", text: formData.summary.trim() });
       }
       formData.experience.forEach((exp) => {
         exp.bullets.forEach((b, idx) => {
-          if (b.trim().length > 0) {
-            bulletsToValidate.push({ id: `${exp.id}-b-${idx}`, text: b.trim() });
-          }
+          if (b.trim().length > 0) bulletsToValidate.push({ id: `${exp.id}-b-${idx}`, text: b.trim() });
         });
       });
       formData.projects.forEach((proj) => {
         proj.bullets.forEach((b, idx) => {
-          if (b.trim().length > 0) {
-            bulletsToValidate.push({ id: `${proj.id}-b-${idx}`, text: b.trim() });
-          }
+          if (b.trim().length > 0) bulletsToValidate.push({ id: `${proj.id}-b-${idx}`, text: b.trim() });
         });
       });
 
       if (bulletsToValidate.length === 0) {
-        setError("Please enter at least one bullet point or summary note to audit.");
+        setError("Add at least one experience or project bullet point before running a bullet audit.");
         return;
       }
 
@@ -458,18 +644,17 @@ export function ResumeEditorScreen({
       }
       setClaimAuditResults(map);
     } catch (err: any) {
-      setError(err.message || "Failed to audit claims. Please verify your AI settings.");
+      setError(err.message || "Failed to audit bullet claims.");
     } finally {
       setValidatingClaims(false);
     }
   };
 
-  // Save Resume
+  // Save
   const handleSave = async () => {
     setSaving(true);
     setError(null);
     setSaveSuccess(false);
-
     try {
       const res = await apiFetch<{ resume: SavedResumeRecord }>("/api/resume/save", {
         method: "POST",
@@ -481,7 +666,6 @@ export function ResumeEditorScreen({
           generatedContent,
         }),
       });
-
       setResumeId(res.resume.id);
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
@@ -495,8 +679,8 @@ export function ResumeEditorScreen({
   // Export PDF
   const handleDownloadPdf = async () => {
     setDownloading(true);
+    setError(null);
     try {
-      // apiFetchBlob attaches the JWT and respects VITE_API_BASE_URL
       const blob = await apiFetchBlob("/api/resume/export-pdf", {
         method: "POST",
         body: JSON.stringify({
@@ -504,7 +688,6 @@ export function ResumeEditorScreen({
           generatedContent,
         }),
       });
-
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -514,17 +697,13 @@ export function ResumeEditorScreen({
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err: any) {
-      alert("Failed to download PDF.");
+      setError(err.message || "Failed to download PDF. Please check your entries and try again.");
     } finally {
       setDownloading(false);
     }
   };
 
-  // ATS Validation on Exported PDF
-  const [atsReport, setAtsReport] = useState<AtsAuditReport | null>(null);
-  const [runningAtsCheck, setRunningAtsCheck] = useState(false);
-  const [showAtsModal, setShowAtsModal] = useState(false);
-
+  // Readability Audit
   const handleRunAtsCheck = async () => {
     setShowAtsModal(true);
     setRunningAtsCheck(true);
@@ -539,13 +718,12 @@ export function ResumeEditorScreen({
       });
       setAtsReport(report);
     } catch (err: any) {
-      setError(err.message || "Failed to run ATS validation on PDF.");
+      setError(err.message || "Failed to run PDF readability check.");
     } finally {
       setRunningAtsCheck(false);
     }
   };
 
-  // Selected template component renderer
   const TemplateComp =
     templateId === "classic"
       ? ClassicTemplate
@@ -553,394 +731,364 @@ export function ResumeEditorScreen({
       ? CompactTemplate
       : ModernTemplate;
 
+  const renderBulletAudit = (key: string) => {
+    const audit = claimAuditResults[key];
+    if (!audit) return null;
+    return (
+      <div className="ml-4 p-2.5 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] text-[11px] space-y-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Tag variant={audit.actionVerb === "strong" ? "success" : audit.actionVerb === "weak" ? "warning" : "neutral"}>
+            {audit.actionVerb} verb
+          </Tag>
+          <Tag variant={audit.quantified ? "success" : "neutral"}>
+            {audit.quantified ? "Quantified" : "Unquantified"}
+          </Tag>
+          <Tag variant={audit.verifiable === "verified" ? "success" : "warning"}>
+            {audit.verifiable}
+          </Tag>
+        </div>
+        {audit.issues.length > 0 && (
+          <p className="text-[#9A5B13] flex items-start gap-1">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <span>{audit.issues.join(" • ")}</span>
+          </p>
+        )}
+        {audit.suggestion && (
+          <p className="text-[#4A473F] flex items-start gap-1">
+            <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[#D96B42]" />
+            <span>{audit.suggestion}</span>
+          </p>
+        )}
+      </div>
+    );
+  };
+
   return (
-    <div className="max-w-[1600px] mx-auto px-6 py-6 min-h-screen flex flex-col">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/8">
-        <div className="flex items-center gap-4">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 text-[#24231F] space-y-5">
+      {/* Top Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#E5E0D8]">
+        <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer"
-            title="Back to Resumes"
+            className="p-2 rounded-lg border border-[#D8D2C8] bg-white hover:bg-[#FAF8F5] text-[#24231F] cursor-pointer transition-colors"
+            title="Back to Resume Studio"
+            aria-label="Back to Resume Studio"
           >
-            <ArrowLeft className="w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h1 className="font-['Plus_Jakarta_Sans'] text-xl font-bold text-white flex items-center gap-2">
-              Resume Editor
-              <span className="text-[11px] font-medium text-[#818cf8] bg-[#4f6ef7]/15 border border-[#4f6ef7]/30 px-2 py-0.5 rounded-full capitalize">
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold text-[#24231F]">Resume Editor</h1>
+              <Tag variant="neutral" className="capitalize">
                 {sourceMode.replace("_", " ")}
-              </span>
-            </h1>
+              </Tag>
+            </div>
+            <p className="text-xs text-[#66635B]">Edits update preview in real time</p>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {saveSuccess && (
-            <span className="flex items-center gap-1.5 text-xs text-green-400 font-semibold bg-green-500/10 px-3 py-1.5 rounded-lg border border-green-500/20">
-              <CheckCircle2 className="w-4 h-4" /> Saved!
-            </span>
+            <Tag variant="success">
+              <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+            </Tag>
           )}
-
-          <button
-            onClick={handleAuditClaims}
-            disabled={validatingClaims}
-            className="px-3.5 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-md disabled:opacity-50"
-            title="Audit bullets for action verbs, metric quantification, and verifiability"
-          >
-            {validatingClaims ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-purple-400" />}
-            {validatingClaims ? "Auditing Claims..." : "Audit Claims"}
-          </button>
-
-          <button
-            onClick={handleRunAtsCheck}
-            disabled={runningAtsCheck}
-            className="px-3.5 py-2 rounded-xl bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-md"
-            title="Run deterministic ATS Parser & Readability check on the compiled PDF"
-          >
-            {runningAtsCheck ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-teal-400" />}
-            {runningAtsCheck ? "Analyzing PDF..." : "ATS Audit"}
-          </button>
-
-          <button
-            onClick={handleGenerate}
-            disabled={generating}
-            className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all shadow-md shadow-violet-600/20 cursor-pointer"
-          >
-            {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            Generate AI Polish
-          </button>
-
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-4 py-2 rounded-xl bg-[#4f6ef7] hover:bg-[#3b5bf6] text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save
-          </button>
-
-          <button
-            onClick={handleDownloadPdf}
-            disabled={downloading}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-md shadow-teal-600/20"
-          >
-            {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            Download PDF
-          </button>
+          {onImportPdf && (
+            <Btn variant="secondary" size="sm" onClick={onImportPdf}>
+              <Upload className="w-3.5 h-3.5 text-[#D96B42]" />
+              Upload PDF
+            </Btn>
+          )}
+          <Btn variant="secondary" size="sm" onClick={handleAuditClaims} disabled={validatingClaims}>
+            {validatingClaims ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5 text-[#D96B42]" />}
+            {validatingClaims ? "Auditing..." : "Audit Bullets"}
+          </Btn>
+          <Btn variant="secondary" size="sm" onClick={handleRunAtsCheck} disabled={runningAtsCheck}>
+            {runningAtsCheck ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5 text-[#1E6B43]" />}
+            {runningAtsCheck ? "Checking..." : "ATS Check"}
+          </Btn>
+          <Btn variant="secondary" size="sm" onClick={handleGenerate} disabled={generating}>
+            {generating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#D96B42]" />}
+            {generating ? "Polishing..." : "Polish Writing"}
+          </Btn>
+          <Btn variant="charcoal" size="sm" onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            {saving ? "Saving..." : "Save"}
+          </Btn>
+          <Btn variant="primary" size="sm" onClick={handleDownloadPdf} disabled={downloading}>
+            {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+            {downloading ? "Exporting..." : "Export PDF"}
+          </Btn>
         </div>
       </div>
 
-      {/* Claim Audit Summary Banner */}
+      {/* Bullet Audit Summary */}
       {Object.keys(claimAuditResults).length > 0 && (
-        <div className="mb-4 p-3.5 bg-gradient-to-r from-purple-950/40 via-purple-900/20 to-transparent border border-purple-500/30 rounded-2xl flex items-center justify-between text-xs text-purple-200">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-purple-400 shrink-0" />
-            <span className="font-semibold text-white">Bullet Claim Audit:</span>
-            <span>
-              {Object.keys(claimAuditResults).length} items analyzed •{" "}
-              <strong className="text-emerald-300">
-                {Object.values(claimAuditResults).filter((r) => r.actionVerb === "strong").length} strong verbs
-              </strong>{" "}
-              •{" "}
-              <strong className="text-teal-300">
-                {Object.values(claimAuditResults).filter((r) => r.quantified).length} quantified
-              </strong>{" "}
-              •{" "}
-              <strong className="text-amber-300">
-                {Object.values(claimAuditResults).filter((r) => r.issues.length > 0).length} need refinement
-              </strong>
+        <div className="p-3.5 bg-[#FAF8F5] border border-[#E5E0D8] rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-[#4A473F]">
+            <strong className="text-[#24231F]">Bullet Audit Summary:</strong>
+            <span>{Object.keys(claimAuditResults).length} items checked</span>
+            <span>·</span>
+            <span className="text-[#1E6B43] font-semibold">
+              {Object.values(claimAuditResults).filter((r) => r.actionVerb === "strong").length} strong action verbs
+            </span>
+            <span>·</span>
+            <span className="font-semibold text-[#24231F]">
+              {Object.values(claimAuditResults).filter((r) => r.quantified).length} quantified
+            </span>
+            <span>·</span>
+            <span className="text-[#9A5B13] font-semibold">
+              {Object.values(claimAuditResults).filter((r) => r.issues.length > 0).length} suggestions
             </span>
           </div>
           <button
             onClick={() => setClaimAuditResults({})}
-            className="text-white/40 hover:text-white text-xs px-2 py-1 rounded bg-white/5 cursor-pointer"
+            className="text-xs font-semibold text-[#66635B] hover:text-[#24231F] cursor-pointer"
           >
             Dismiss
           </button>
         </div>
       )}
 
-      {error && (
-        <div className="mb-4 flex items-center gap-3 bg-red-500/10 border border-red-500/20 text-red-300 rounded-xl px-4 py-2.5 text-xs">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <InlineAlert type="error" message={error} />}
 
-      {/* Main Two-Column Layout */}
-      <div className="grid grid-cols-12 gap-8 items-start flex-1">
-        {/* Left Column: Real-time Live Preview */}
-        <div className="col-span-6 bg-[#090f1e] border border-white/10 rounded-2xl p-6 sticky top-6">
-          <div className="flex items-center justify-between mb-4 pb-3 border-b border-white/8">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-white/50">Live Preview</span>
-              <span className="flex items-center gap-1 text-[10px] text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20 font-semibold">
-                <ShieldCheck className="w-3 h-3" /> Selectable PDF Text
-              </span>
-            </div>
+      {/* Mobile Edit / Preview Switcher (< lg) */}
+      <div className="lg:hidden flex p-1 rounded-lg bg-[#EFECE6] border border-[#E5E0D8]">
+        <button
+          onClick={() => setMobilePane("edit")}
+          className={`flex-1 py-2 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+            mobilePane === "edit" ? "bg-white text-[#24231F] shadow-xs" : "text-[#66635B]"
+          }`}
+        >
+          Edit Sections
+        </button>
+        <button
+          onClick={() => setMobilePane("preview")}
+          className={`flex-1 py-2 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+            mobilePane === "preview" ? "bg-white text-[#24231F] shadow-xs" : "text-[#66635B]"
+          }`}
+        >
+          Live Document Preview
+        </button>
+      </div>
 
-            {/* Template Switcher Tabs */}
-            <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 text-xs">
-              {(["classic", "modern", "compact"] as const).map((tId) => (
-                <button
-                  key={tId}
-                  onClick={() => setTemplateId(tId)}
-                  className={`px-3 py-1 rounded-lg capitalize font-semibold transition-all cursor-pointer ${
-                    templateId === tId
-                      ? "bg-[#4f6ef7] text-white shadow-sm"
-                      : "text-white/50 hover:text-white"
-                  }`}
-                >
-                  {tId}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Render Active Template */}
-          <div className="overflow-y-auto max-h-[750px] pr-2 custom-scrollbar">
-            <TemplateComp data={generatedContent} />
-          </div>
-        </div>
-
-        {/* Right Column: Form Accordion */}
-        <div className="col-span-6 space-y-4">
-          {/* Section 1: Contact Info */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
+      {/* Main Split Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Form Editor (shows first on mobile Edit tab, right or left cleanly on desktop — let's keep Form on left on desktop OR preview sticky on right cleanly!) */}
+        <div className={`lg:col-span-6 space-y-4 ${mobilePane === "edit" ? "block" : "hidden lg:block"}`}>
+          {/* Contact Information */}
+          <Panel className="overflow-hidden">
             <button
               onClick={() => toggleSection("contact")}
-              className="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-white text-sm bg-white/2 hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
             >
               <span>Contact Information</span>
-              {openSections.contact ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+              {openSections.contact ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
             </button>
-
             {openSections.contact && (
-              <div className="p-5 grid grid-cols-2 gap-4 border-t border-white/6 text-xs">
-                <div>
-                  <label className="text-white/50 mb-1 block">Full Name</label>
-                  <input
-                    type="text"
-                    value={formData.contactInfo.fullName}
-                    onChange={(e) => updateContact("fullName", e.target.value)}
-                    placeholder="Alex Morgan"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
+              <div className="p-5 border-t border-[#E5E0D8] space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {(
+                    [
+                      { key: "fullName", label: "Full Name", ph: "Alex Morgan" },
+                      { key: "email", label: "Email", ph: "alex@example.com" },
+                      { key: "phone", label: "Phone", ph: "(555) 019-2834" },
+                      { key: "location", label: "City, State", ph: "San Francisco, CA" },
+                      { key: "linkedin", label: "LinkedIn", ph: "linkedin.com/in/alex" },
+                      { key: "portfolio", label: "Portfolio / GitHub", ph: "github.com/alex" },
+                    ] as const
+                  ).map((f) => (
+                    <div key={f.key}>
+                      <label className="block text-[11px] font-semibold text-[#66635B] mb-1">
+                        {f.label}
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.contactInfo[f.key] || ""}
+                        onChange={(e) => updateContact(f.key, e.target.value)}
+                        placeholder={f.ph}
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  ))}
                 </div>
-                <div>
-                  <label className="text-white/50 mb-1 block">Email</label>
-                  <input
-                    type="email"
-                    value={formData.contactInfo.email}
-                    onChange={(e) => updateContact("email", e.target.value)}
-                    placeholder="alex@example.com"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-white/50 mb-1 block">Phone</label>
-                  <input
-                    type="text"
-                    value={formData.contactInfo.phone}
-                    onChange={(e) => updateContact("phone", e.target.value)}
-                    placeholder="(555) 019-2834"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-white/50 mb-1 block">Location</label>
-                  <input
-                    type="text"
-                    value={formData.contactInfo.location}
-                    onChange={(e) => updateContact("location", e.target.value)}
-                    placeholder="San Francisco, CA"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-white/50 mb-1 block">LinkedIn URL</label>
-                  <input
-                    type="text"
-                    value={formData.contactInfo.linkedin}
-                    onChange={(e) => updateContact("linkedin", e.target.value)}
-                    placeholder="linkedin.com/in/alex"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-white/50 mb-1 block">Portfolio URL</label>
-                  <input
-                    type="text"
-                    value={formData.contactInfo.portfolio}
-                    onChange={(e) => updateContact("portfolio", e.target.value)}
-                    placeholder="alexmorgan.dev"
-                    className="w-full bg-white/4 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-[#4f6ef7] outline-none"
-                  />
-                </div>
+
+                {/* Extra Contact Columns / Links */}
+                {(formData.contactInfo.customFields ?? []).length > 0 && (
+                  <div className="space-y-2.5 pt-2 border-t border-[#E5E0D8]">
+                    <p className="text-[11px] font-semibold text-[#66635B]">
+                      Extra Contact Fields / Coding Profiles
+                    </p>
+                    {(formData.contactInfo.customFields ?? []).map((cf) => (
+                      <div key={cf.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                        <input
+                          type="text"
+                          value={cf.label}
+                          onChange={(e) => updateCustomContactField(cf.id, "label", e.target.value)}
+                          placeholder="Label (e.g. LeetCode)"
+                          className={`${INPUT_CLS} sm:col-span-4`}
+                        />
+                        <input
+                          type="text"
+                          value={cf.value}
+                          onChange={(e) => updateCustomContactField(cf.id, "value", e.target.value)}
+                          placeholder="URL or handle (e.g. leetcode.com/u/alex)"
+                          className={`${INPUT_CLS} sm:col-span-7`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeCustomContactField(cf.id)}
+                          className="p-1.5 text-[#8C887E] hover:text-[#B3261E] cursor-pointer sm:col-span-1 justify-self-end"
+                          aria-label="Remove extra contact field"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={addCustomContactField}
+                  className="text-xs font-semibold text-[#D96B42] hover:text-[#B84E28] cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Extra Contact Field / Profile Link
+                </button>
               </div>
             )}
-          </div>
+          </Panel>
 
-          {/* Section 2: Summary */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
+          {/* Professional Summary */}
+          <Panel className="overflow-hidden">
             <button
               onClick={() => toggleSection("summary")}
-              className="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-white text-sm bg-white/2 hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
             >
               <span>Professional Summary</span>
-              {openSections.summary ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+              {openSections.summary ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
             </button>
-
             {openSections.summary && (
-              <div className="p-5 border-t border-white/6 text-xs">
+              <div className="p-5 border-t border-[#E5E0D8] space-y-2">
                 <textarea
                   rows={3}
                   value={formData.summary}
                   onChange={(e) => updateSummary(e.target.value)}
-                  placeholder="Enter raw notes or summary..."
-                  className="w-full bg-white/4 border border-white/10 rounded-xl p-3 text-white focus:border-[#4f6ef7] outline-none resize-none leading-relaxed"
+                  placeholder="Write a 2–3 sentence overview highlighting core engineering skills and impact..."
+                  className={`${INPUT_CLS} resize-none leading-relaxed`}
                 />
+                {renderBulletAudit("summary")}
               </div>
             )}
-          </div>
+          </Panel>
 
-          {/* Section 3: Work Experience */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
+          {/* Work Experience */}
+          <Panel className="overflow-hidden">
             <button
               onClick={() => toggleSection("experience")}
-              className="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-white text-sm bg-white/2 hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
             >
               <span>Work Experience ({formData.experience.length})</span>
-              {openSections.experience ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+              {openSections.experience ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
             </button>
-
             {openSections.experience && (
-              <div className="p-5 border-t border-white/6 space-y-6 text-xs">
-                {formData.experience.map((exp, expIdx) => (
-                  <div key={exp.id} className="p-4 rounded-xl bg-white/2 border border-white/6 relative group">
-                    <button
-                      onClick={() => removeExperience(exp.id)}
-                      className="absolute top-3 right-3 text-red-400 hover:text-red-300 p-1 cursor-pointer"
-                      title="Remove Role"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+              <div className="p-5 border-t border-[#E5E0D8] space-y-4">
+                {formData.experience.map((exp) => (
+                  <div key={exp.id} className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] relative space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#24231F]">
+                        {exp.title || "Role Entry"}
+                      </span>
+                      <button
+                        onClick={() => removeExperience(exp.id)}
+                        className="text-[#66635B] hover:text-[#B3261E] p-1 cursor-pointer"
+                        title="Remove role"
+                        aria-label="Remove experience entry"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
-                    <div className="grid grid-cols-2 gap-3 mb-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-white/50 mb-1 block">Job Title</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Job Title</label>
                         <input
                           type="text"
                           value={exp.title}
                           onChange={(e) => updateExpField(exp.id, "title", e.target.value)}
                           placeholder="Software Engineer"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:border-[#4f6ef7] outline-none"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">Company</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Company</label>
                         <input
                           type="text"
                           value={exp.company}
                           onChange={(e) => updateExpField(exp.id, "company", e.target.value)}
-                          placeholder="Google"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:border-[#4f6ef7] outline-none"
+                          placeholder="Acme Corp"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Location (Optional)</label>
+                        <input
+                          type="text"
+                          value={exp.location}
+                          onChange={(e) => updateExpField(exp.id, "location", e.target.value)}
+                          placeholder="San Francisco, CA or Remote"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">Start Date</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Start Date</label>
                         <input
                           type="text"
                           value={exp.startDate}
                           onChange={(e) => updateExpField(exp.id, "startDate", e.target.value)}
-                          placeholder="Jan 2022"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:border-[#4f6ef7] outline-none"
+                          placeholder="Jan 2023"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">End Date</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">End Date</label>
                         <input
                           type="text"
                           value={exp.endDate}
                           onChange={(e) => updateExpField(exp.id, "endDate", e.target.value)}
                           placeholder="Present"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:border-[#4f6ef7] outline-none"
+                          className={INPUT_CLS}
                         />
                       </div>
                     </div>
 
-                    {/* Bullet Points */}
-                    <div className="space-y-2 mt-3">
-                      <label className="text-white/50 block font-semibold">Bullet Points</label>
-                      {exp.bullets.map((bullet, bIdx) => {
-                        const audit = claimAuditResults[`${exp.id}-b-${bIdx}`];
-                        return (
-                          <div key={bIdx} className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-white/30">•</span>
-                              <input
-                                type="text"
-                                value={bullet}
-                                onChange={(e) => updateExpBullet(exp.id, bIdx, e.target.value)}
-                                placeholder="Describe achievement or responsibility..."
-                                className="flex-1 bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white focus:border-[#4f6ef7] outline-none"
-                              />
-                              <button
-                                onClick={() => removeExpBullet(exp.id, bIdx)}
-                                className="text-white/30 hover:text-red-400 p-1 cursor-pointer"
-                              >
-                                ×
-                              </button>
-                            </div>
-                            {audit && (
-                              <div className="ml-5 p-2 rounded-lg bg-black/40 border border-white/8 text-[11px] space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.actionVerb === "strong"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : audit.actionVerb === "weak"
-                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                      : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                                  }`}>
-                                    {audit.actionVerb} verb
-                                  </span>
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.quantified
-                                      ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
-                                      : "bg-neutral-500/20 text-neutral-400 border border-neutral-500/30"
-                                  }`}>
-                                    {audit.quantified ? "Quantified" : "Unquantified"}
-                                  </span>
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.verifiable === "verified"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : "bg-orange-500/20 text-orange-300 border border-orange-500/30"
-                                  }`}>
-                                    {audit.verifiable}
-                                  </span>
-                                </div>
-                                {audit.issues.length > 0 && (
-                                  <div className="text-amber-300/90 flex items-start gap-1">
-                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
-                                    <span>{audit.issues.join(" • ")}</span>
-                                  </div>
-                                )}
-                                {audit.suggestion && (
-                                  <div className="text-white/70 italic flex items-start gap-1">
-                                    <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-yellow-400" />
-                                    <span>{audit.suggestion}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                    <div className="space-y-2 pt-1">
+                      <label className="block text-[11px] font-semibold text-[#66635B]">Achievement Bullets</label>
+                      {exp.bullets.map((bullet, bIdx) => (
+                        <div key={bIdx} className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[#8C887E] text-xs">•</span>
+                            <input
+                              type="text"
+                              value={bullet}
+                              onChange={(e) => updateExpBullet(exp.id, bIdx, e.target.value)}
+                              placeholder="Built REST API service cutting checkout latency by 30%..."
+                              className={INPUT_CLS}
+                            />
+                            <button
+                              onClick={() => removeExpBullet(exp.id, bIdx)}
+                              className="text-[#8C887E] hover:text-[#B3261E] px-1.5 py-1 cursor-pointer text-sm"
+                              aria-label="Remove bullet"
+                            >
+                              ×
+                            </button>
                           </div>
-                        );
-                      })}
+                          {renderBulletAudit(`${exp.id}-b-${bIdx}`)}
+                        </div>
+                      ))}
                       <button
                         onClick={() => addExpBullet(exp.id)}
-                        className="text-xs text-[#818cf8] hover:underline font-semibold flex items-center gap-1 mt-1 cursor-pointer"
+                        className="text-xs font-semibold text-[#D96B42] hover:text-[#B84E28] cursor-pointer pt-1"
                       >
                         + Add Bullet
                       </button>
@@ -950,279 +1098,257 @@ export function ResumeEditorScreen({
 
                 <button
                   onClick={addExperience}
-                  className="w-full py-2.5 rounded-xl border border-dashed border-white/15 hover:border-[#4f6ef7] text-white/70 hover:text-white font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-lg border border-dashed border-[#D8D2C8] hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Plus className="w-4 h-4" /> Add Experience Item
+                  <Plus className="w-3.5 h-3.5" /> Add Experience Role
                 </button>
               </div>
             )}
-          </div>
+          </Panel>
 
-          {/* Section 4: Projects (with Repo Auto-Fill) */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
-            <div className="px-5 py-4 flex items-center justify-between bg-white/2 border-b border-white/6">
+          {/* Projects (Manual + Code Import) */}
+          <Panel className="overflow-hidden">
+            <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F5] border-b border-[#E5E0D8]">
               <button
                 onClick={() => toggleSection("projects")}
-                className="font-bold text-white text-sm flex items-center gap-2 cursor-pointer"
+                className="font-bold text-[#24231F] text-sm flex items-center gap-2 cursor-pointer"
               >
-                <span>Key Projects ({formData.projects.length})</span>
-                {openSections.projects ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+                <span>Projects ({formData.projects.length})</span>
+                {openSections.projects ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
               </button>
-
               <button
-                onClick={() => setShowRepoImport(true)}
-                className="px-3 py-1.5 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-300 text-xs font-semibold flex items-center gap-1.5 hover:bg-teal-500/25 cursor-pointer transition-colors"
+                onClick={() => {
+                  setOpenSections((prev) => ({ ...prev, projects: true }));
+                  setShowRepoImport((v) => !v);
+                }}
+                className="px-3 py-1 rounded-md border border-[#D8D2C8] bg-white hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <FileCode className="w-3.5 h-3.5" /> Add from ZIP or Repo
+                <FileCode className="w-3.5 h-3.5 text-[#D96B42]" /> Import from Repo
               </button>
             </div>
 
             {openSections.projects && (
-              <div className="p-5 space-y-6 text-xs">
-                {/* Repo Import Drawer / Form */}
+              <div className="p-5 space-y-4">
                 {showRepoImport && (
-                  <div className="p-4 rounded-xl bg-teal-950/40 border border-teal-500/30 space-y-4">
+                  <div className="p-4 rounded-lg bg-[#FDF3EF] border border-[#F3CFC0] space-y-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-teal-300 flex items-center gap-2">
-                        <FileCode className="w-4 h-4" /> Auto-Fill Project from Repository
-                      </h4>
-                      <button
-                        onClick={() => setShowRepoImport(false)}
-                        className="text-white/40 hover:text-white cursor-pointer"
-                      >
-                        ×
+                      <span className="font-bold text-[#24231F]">Extract Project Summary from Codebase</span>
+                      <button onClick={() => setShowRepoImport(false)} className="text-[#66635B] hover:text-[#24231F] cursor-pointer">
+                        Close
                       </button>
                     </div>
-
                     <div className="flex gap-2">
                       <button
                         onClick={() => setRepoMode("zip")}
-                        className={`flex-1 py-1.5 rounded-lg font-semibold text-xs transition-colors cursor-pointer ${
-                          repoMode === "zip" ? "bg-teal-500 text-black" : "bg-white/5 text-white/60"
+                        className={`flex-1 py-1.5 rounded-md font-semibold cursor-pointer ${
+                          repoMode === "zip" ? "bg-[#24231F] text-white" : "bg-white text-[#66635B] border border-[#D8D2C8]"
                         }`}
                       >
-                        Upload ZIP Archive
+                        ZIP Archive
                       </button>
                       <button
                         onClick={() => setRepoMode("github")}
-                        className={`flex-1 py-1.5 rounded-lg font-semibold text-xs transition-colors cursor-pointer ${
-                          repoMode === "github" ? "bg-teal-500 text-black" : "bg-white/5 text-white/60"
+                        className={`flex-1 py-1.5 rounded-md font-semibold cursor-pointer ${
+                          repoMode === "github" ? "bg-[#24231F] text-white" : "bg-white text-[#66635B] border border-[#D8D2C8]"
                         }`}
                       >
-                        GitHub Public URL
+                        GitHub URL
                       </button>
                     </div>
-
-                    {repoError && (
-                      <p className="text-red-400 text-xs">{repoError}</p>
-                    )}
-
+                    {repoError && <InlineAlert type="error" message={repoError} />}
                     {repoMode === "zip" ? (
-                      <div>
-                        <input
-                          type="file"
-                          accept=".zip"
-                          onChange={(e) => setRepoFile(e.target.files?.[0] || null)}
-                          className="w-full text-white/70 text-xs"
-                        />
-                      </div>
+                      <input
+                        type="file"
+                        accept=".zip"
+                        onChange={(e) => setRepoFile(e.target.files?.[0] || null)}
+                        className="w-full text-xs text-[#24231F] bg-white border border-[#D8D2C8] rounded-lg p-2"
+                      />
                     ) : (
-                      <div>
-                        <input
-                          type="text"
-                          value={githubUrl}
-                          onChange={(e) => setGithubUrl(e.target.value)}
-                          placeholder="https://github.com/owner/repository"
-                          className="w-full bg-black/40 border border-teal-500/30 rounded-lg px-3 py-2 text-white outline-none"
-                        />
-                      </div>
+                      <input
+                        type="url"
+                        value={githubUrl}
+                        onChange={(e) => setGithubUrl(e.target.value)}
+                        placeholder="https://github.com/username/repository"
+                        className={INPUT_CLS}
+                      />
                     )}
-
-                    <button
+                    <Btn
+                      variant="primary"
+                      size="sm"
+                      className="w-full"
                       onClick={handleExtractProjectFromRepo}
                       disabled={extractingRepo}
-                      className="w-full py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-black font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                     >
-                      {extractingRepo ? <><Loader2 className="w-4 h-4 animate-spin" /> Analyzing Codebase...</> : <><Sparkles className="w-4 h-4" /> Extract Project Bullets</>}
-                    </button>
+                      {extractingRepo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                      {extractingRepo ? "Reading Repository..." : "Generate Grounded Project Bullets"}
+                    </Btn>
                   </div>
                 )}
 
                 {formData.projects.map((proj) => (
-                  <div key={proj.id} className="p-4 rounded-xl bg-white/2 border border-white/6 relative">
-                    <div className="flex justify-between items-center mb-3">
+                  <div key={proj.id} className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] space-y-3">
+                    <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-white">Project Entry</span>
-                        {proj.source === "repo" && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-teal-500/20 border border-teal-500/30 text-teal-300">
-                            Auto-filled from Repo (Fact Grounded)
-                          </span>
-                        )}
+                        <span className="text-xs font-bold text-[#24231F]">
+                          {proj.name || "Project Entry"}
+                        </span>
+                        {proj.source === "repo" && <Tag variant="success">From Codebase</Tag>}
                       </div>
                       <button
                         onClick={() => removeProject(proj.id)}
-                        className="text-red-400 hover:text-red-300 p-1 cursor-pointer"
-                        title="Remove Project"
+                        className="text-[#66635B] hover:text-[#B3261E] p-1 cursor-pointer"
+                        aria-label="Remove project"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 mb-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-white/50 mb-1 block">Project Name</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Project Name</label>
                         <input
                           type="text"
                           value={proj.name}
                           onChange={(e) => updateProjField(proj.id, "name", e.target.value)}
-                          placeholder="InterviewPrep AI"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="Distributed Task Queue"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">Tech Stack</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Tech Stack</label>
                         <input
                           type="text"
                           value={proj.techStack}
                           onChange={(e) => updateProjField(proj.id, "techStack", e.target.value)}
-                          placeholder="React, Node.js, Express"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="Go, Redis, PostgreSQL"
+                          className={INPUT_CLS}
                         />
                       </div>
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-white/50 block font-semibold">Bullets</label>
-                      {proj.bullets.map((bullet, bIdx) => {
-                        const audit = claimAuditResults[`${proj.id}-b-${bIdx}`];
-                        return (
-                          <div key={bIdx} className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-white/30">•</span>
-                              <input
-                                type="text"
-                                value={bullet}
-                                onChange={(e) => updateProjBullet(proj.id, bIdx, e.target.value)}
-                                className="flex-1 bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
-                              />
-                            </div>
-                            {audit && (
-                              <div className="ml-5 p-2 rounded-lg bg-black/40 border border-white/8 text-[11px] space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.actionVerb === "strong"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : audit.actionVerb === "weak"
-                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                      : "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                                  }`}>
-                                    {audit.actionVerb} verb
-                                  </span>
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.quantified
-                                      ? "bg-teal-500/20 text-teal-300 border border-teal-500/30"
-                                      : "bg-neutral-500/20 text-neutral-400 border border-neutral-500/30"
-                                  }`}>
-                                    {audit.quantified ? "Quantified" : "Unquantified"}
-                                  </span>
-                                  <span className={`px-1.5 py-0.5 rounded font-semibold ${
-                                    audit.verifiable === "verified"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : "bg-orange-500/20 text-orange-300 border border-orange-500/30"
-                                  }`}>
-                                    {audit.verifiable}
-                                  </span>
-                                </div>
-                                {audit.issues.length > 0 && (
-                                  <div className="text-amber-300/90 flex items-start gap-1">
-                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-400" />
-                                    <span>{audit.issues.join(" • ")}</span>
-                                  </div>
-                                )}
-                                {audit.suggestion && (
-                                  <div className="text-white/70 italic flex items-start gap-1">
-                                    <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-yellow-400" />
-                                    <span>{audit.suggestion}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
+                      <label className="block text-[11px] font-semibold text-[#66635B]">Bullets</label>
+                      {proj.bullets.map((bullet, bIdx) => (
+                        <div key={bIdx} className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[#8C887E] text-xs">•</span>
+                            <input
+                              type="text"
+                              value={bullet}
+                              onChange={(e) => updateProjBullet(proj.id, bIdx, e.target.value)}
+                              placeholder="Implemented worker pool handling retries and dead-letter queue..."
+                              className={INPUT_CLS}
+                            />
+                            <button
+                              onClick={() => removeProjBullet(proj.id, bIdx)}
+                              className="text-[#8C887E] hover:text-[#B3261E] px-1.5 py-1 cursor-pointer text-sm"
+                              aria-label="Remove project bullet"
+                            >
+                              ×
+                            </button>
                           </div>
-                        );
-                      })}
+                          {renderBulletAudit(`${proj.id}-b-${bIdx}`)}
+                        </div>
+                      ))}
+                      <button
+                        onClick={() => addProjBullet(proj.id)}
+                        className="text-xs font-semibold text-[#D96B42] hover:text-[#B84E28] cursor-pointer pt-1"
+                      >
+                        + Add Bullet
+                      </button>
                     </div>
                   </div>
                 ))}
 
                 <button
                   onClick={addManualProject}
-                  className="w-full py-2.5 rounded-xl border border-dashed border-white/15 hover:border-[#4f6ef7] text-white/70 hover:text-white font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-lg border border-dashed border-[#D8D2C8] hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Plus className="w-4 h-4" /> Add Project Manually
+                  <Plus className="w-3.5 h-3.5" /> Add Project Entry
                 </button>
               </div>
             )}
-          </div>
+          </Panel>
 
-          {/* Section 5: Education */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
+          {/* Education */}
+          <Panel className="overflow-hidden">
             <button
               onClick={() => toggleSection("education")}
-              className="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-white text-sm bg-white/2 hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
             >
               <span>Education ({formData.education.length})</span>
-              {openSections.education ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+              {openSections.education ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
             </button>
-
             {openSections.education && (
-              <div className="p-5 border-t border-white/6 space-y-4 text-xs">
+              <div className="p-5 border-t border-[#E5E0D8] space-y-4">
                 {formData.education.map((edu) => (
-                  <div key={edu.id} className="p-4 rounded-xl bg-white/2 border border-white/6 relative">
+                  <div key={edu.id} className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] relative">
                     <button
                       onClick={() => removeEducation(edu.id)}
-                      className="absolute top-3 right-3 text-red-400 hover:text-red-300 p-1 cursor-pointer"
+                      className="absolute top-3 right-3 text-[#66635B] hover:text-[#B3261E] p-1 cursor-pointer"
+                      aria-label="Remove education"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-6">
                       <div>
-                        <label className="text-white/50 mb-1 block">Degree</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Degree</label>
                         <input
                           type="text"
                           value={edu.degree}
                           onChange={(e) => updateEduField(edu.id, "degree", e.target.value)}
-                          placeholder="B.S. Computer Science"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="B.Tech in Computer Science"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">Institution</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Institution</label>
                         <input
                           type="text"
                           value={edu.institution}
                           onChange={(e) => updateEduField(edu.id, "institution", e.target.value)}
-                          placeholder="UC Berkeley"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="University Name"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Campus Location (Optional)</label>
+                        <input
+                          type="text"
+                          value={edu.location}
+                          onChange={(e) => updateEduField(edu.id, "location", e.target.value)}
+                          placeholder="Berkeley, CA"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">Dates</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">Start Year</label>
                         <input
                           type="text"
                           value={edu.startDate}
                           onChange={(e) => updateEduField(edu.id, "startDate", e.target.value)}
-                          placeholder="2018 - 2022"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="2022"
+                          className={INPUT_CLS}
                         />
                       </div>
                       <div>
-                        <label className="text-white/50 mb-1 block">GPA (Optional)</label>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">End Year</label>
+                        <input
+                          type="text"
+                          value={edu.endDate}
+                          onChange={(e) => updateEduField(edu.id, "endDate", e.target.value)}
+                          placeholder="2026"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#66635B] mb-1">GPA (Optional)</label>
                         <input
                           type="text"
                           value={edu.gpa || ""}
                           onChange={(e) => updateEduField(edu.id, "gpa", e.target.value)}
-                          placeholder="3.8"
-                          className="w-full bg-white/4 border border-white/10 rounded-lg px-3 py-1.5 text-white outline-none"
+                          placeholder="8.8 / 10"
+                          className={INPUT_CLS}
                         />
                       </div>
                     </div>
@@ -1230,41 +1356,287 @@ export function ResumeEditorScreen({
                 ))}
                 <button
                   onClick={addEducation}
-                  className="w-full py-2.5 rounded-xl border border-dashed border-white/15 hover:border-[#4f6ef7] text-white/70 hover:text-white font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  className="w-full py-2.5 rounded-lg border border-dashed border-[#D8D2C8] hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Plus className="w-4 h-4" /> Add Education Item
+                  <Plus className="w-3.5 h-3.5" /> Add Education
                 </button>
               </div>
             )}
-          </div>
+          </Panel>
 
-          {/* Section 6: Skills */}
-          <div className="bg-[#0d1730] border border-white/8 rounded-2xl overflow-hidden">
+          {/* Skills */}
+          <Panel className="overflow-hidden">
             <button
               onClick={() => toggleSection("skills")}
-              className="w-full px-5 py-4 flex items-center justify-between text-left font-bold text-white text-sm bg-white/2 hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
             >
               <span>Technical Skills</span>
-              {openSections.skills ? <ChevronUp className="w-4 h-4 text-white/40" /> : <ChevronDown className="w-4 h-4 text-white/40" />}
+              {openSections.skills ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
             </button>
-
             {openSections.skills && (
-              <div className="p-5 border-t border-white/6 text-xs">
-                <label className="text-white/50 mb-1 block">Skills (comma-separated)</label>
-                <input
-                  type="text"
-                  value={formData.skills.join(", ")}
-                  onChange={(e) => updateSkills(e.target.value)}
-                  placeholder="React, TypeScript, Node.js, PostgreSQL, Docker, AWS"
-                  className="w-full bg-white/4 border border-white/10 rounded-xl p-3 text-white outline-none"
+              <div className="p-5 border-t border-[#E5E0D8] space-y-2">
+                <label className="block text-[11px] font-semibold text-[#66635B]">
+                  Technical Skills (comma-separated, or one categorized row per line)
+                </label>
+                <textarea
+                  rows={3}
+                  value={skillsText}
+                  onChange={(e) => handleSkillsChange(e.target.value)}
+                  placeholder={"Languages: TypeScript, Python, Go, SQL\nFrameworks & Cloud: React, Node.js, PostgreSQL, Docker"}
+                  className={`${INPUT_CLS} resize-y leading-relaxed`}
                 />
+                <p className="text-[11px] text-[#66635B]">
+                  Tip: Use <code className="font-['JetBrains_Mono'] bg-[#FAF8F5] px-1 rounded">Category: skill1, skill2</code> on separate lines for clean recruiter-scannable grouping.
+                </p>
               </div>
             )}
+          </Panel>
+
+          {/* Certifications */}
+          <Panel className="overflow-hidden">
+            <button
+              onClick={() => toggleSection("certifications")}
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
+            >
+              <span>Certifications ({formData.certifications.length})</span>
+              {openSections.certifications ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
+            </button>
+            {openSections.certifications && (
+              <div className="p-5 border-t border-[#E5E0D8] space-y-3">
+                {formData.certifications.map((cert) => (
+                  <div key={cert.id} className="p-3.5 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end relative">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#66635B] mb-1">Certification</label>
+                      <input
+                        type="text"
+                        value={cert.name}
+                        onChange={(e) => updateCertField(cert.id, "name", e.target.value)}
+                        placeholder="AWS Developer Associate"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-[#66635B] mb-1">Issuer</label>
+                      <input
+                        type="text"
+                        value={cert.issuer}
+                        onChange={(e) => updateCertField(cert.id, "issuer", e.target.value)}
+                        placeholder="Amazon Web Services"
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                    <div className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <label className="block text-[10px] font-semibold text-[#66635B] mb-1">Year</label>
+                        <input
+                          type="text"
+                          value={cert.date}
+                          onChange={(e) => updateCertField(cert.id, "date", e.target.value)}
+                          placeholder="2025"
+                          className={INPUT_CLS}
+                        />
+                      </div>
+                      <button
+                        onClick={() => removeCertification(cert.id)}
+                        className="p-2 text-[#66635B] hover:text-[#B3261E] cursor-pointer"
+                        aria-label="Remove certification"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <button
+                  onClick={addCertification}
+                  className="w-full py-2.5 rounded-lg border border-dashed border-[#D8D2C8] hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Certification
+                </button>
+              </div>
+            )}
+          </Panel>
+
+          {/* Extra / Custom Sections */}
+          <Panel className="overflow-hidden">
+            <button
+              onClick={() => toggleSection("custom")}
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left font-bold text-[#24231F] text-sm bg-[#FAF8F5] hover:bg-[#EFECE6] transition-colors cursor-pointer"
+            >
+              <span>Extra Sections ({(formData.customSections ?? []).length})</span>
+              {openSections.custom ? <ChevronUp className="w-4 h-4 text-[#66635B]" /> : <ChevronDown className="w-4 h-4 text-[#66635B]" />}
+            </button>
+            {openSections.custom && (
+              <div className="p-5 border-t border-[#E5E0D8] space-y-4">
+                <p className="text-[11px] text-[#66635B]">
+                  Add optional single-column resume sections such as Achievements, Coursework, Leadership, Languages, or Publications.
+                </p>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    "Achievements & Awards",
+                    "Relevant Coursework",
+                    "Leadership & Volunteering",
+                    "Languages",
+                    "Publications",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => addCustomSection(preset)}
+                      className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#FAF8F5] border border-[#D8D2C8] hover:border-[#D96B42] text-[#24231F] cursor-pointer transition-colors"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+
+                {(formData.customSections ?? []).map((sec) => (
+                  <div key={sec.id} className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        value={sec.title}
+                        onChange={(e) => updateCustomSectionTitle(sec.id, e.target.value)}
+                        placeholder="Section Heading (e.g. Achievements & Awards)"
+                        className={`${INPUT_CLS} font-semibold`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeCustomSection(sec.id)}
+                        className="p-1.5 text-[#66635B] hover:text-[#B3261E] cursor-pointer shrink-0"
+                        aria-label="Remove custom section"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {sec.items.map((item, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="text-[#8C887E] text-xs">•</span>
+                          <input
+                            type="text"
+                            value={item}
+                            onChange={(e) => updateCustomSectionItem(sec.id, idx, e.target.value)}
+                            placeholder="Won 1st Place in National Hackathon among 240 teams..."
+                            className={INPUT_CLS}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeCustomSectionItem(sec.id, idx)}
+                            className="text-[#8C887E] hover:text-[#B3261E] px-1.5 py-1 cursor-pointer text-sm"
+                            aria-label="Remove custom section item"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => addCustomSectionItem(sec.id)}
+                        className="text-xs font-semibold text-[#D96B42] hover:text-[#B84E28] cursor-pointer pt-0.5"
+                      >
+                        + Add Bullet Item
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => addCustomSection("")}
+                  className="w-full py-2.5 rounded-lg border border-dashed border-[#D8D2C8] hover:border-[#D96B42] text-xs font-semibold text-[#24231F] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Custom Section
+                </button>
+              </div>
+            )}
+          </Panel>
+        </div>
+
+        {/* Sticky Live Paper Preview */}
+        <div
+          className={`lg:col-span-6 bg-[#EFECE6] border border-[#E5E0D8] rounded-xl p-4 sm:p-5 lg:sticky lg:top-6 ${
+            mobilePane === "preview" ? "block" : "hidden lg:block"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-[#D8D2C8]">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#4A473F] font-['JetBrains_Mono']">
+                Document Preview
+              </span>
+              <Tag variant="success">1:1 Selectable PDF</Tag>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex bg-white p-0.5 rounded-lg border border-[#D8D2C8] text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => handleSectionOrderChange("experienced")}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                    (generatedContent.sectionOrder || "experienced") === "experienced"
+                      ? "bg-[#24231F] text-[#F4F1EA]"
+                      : "text-[#66635B] hover:text-[#24231F]"
+                  }`}
+                >
+                  Work First
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSectionOrderChange("academic")}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                    generatedContent.sectionOrder === "academic"
+                      ? "bg-[#24231F] text-[#F4F1EA]"
+                      : "text-[#66635B] hover:text-[#24231F]"
+                  }`}
+                >
+                  Edu First
+                </button>
+              </div>
+              <div className="flex bg-white p-1 rounded-lg border border-[#D8D2C8] text-xs">
+                {(["modern", "classic", "compact"] as const).map((tId) => (
+                  <button
+                    key={tId}
+                    type="button"
+                    onClick={() => setTemplateId(tId)}
+                    className={`px-3 py-1 rounded-md capitalize font-semibold transition-colors cursor-pointer ${
+                      templateId === tId
+                        ? "bg-[#24231F] text-[#F4F1EA]"
+                        : "text-[#66635B] hover:text-[#24231F]"
+                    }`}
+                  >
+                    {tId}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {(() => {
+            const c = generatedContent.contactInfo;
+            const contactCount = [c?.fullName, c?.email, c?.phone, c?.location, c?.linkedin || c?.portfolio].filter(
+              (v) => Boolean(v?.trim())
+            ).length;
+            const bulletCount =
+              generatedContent.experience.reduce((n, e) => n + e.bullets.filter((b) => b.trim()).length, 0) +
+              generatedContent.projects.reduce((n, p) => n + p.bullets.filter((b) => b.trim()).length, 0);
+            const wordCount = JSON.stringify(generatedContent).split(/\s+/).filter(Boolean).length;
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#4A473F] bg-white/80 border border-[#D8D2C8] rounded-lg px-3 py-1.5 mb-3">
+                <span>Contact completeness: <strong>{contactCount}/5</strong></span>
+                <span>Achievement bullets: <strong>{bulletCount}</strong></span>
+                <span>
+                  Density: <strong>{wordCount > 560 && templateId !== "compact" ? "Consider Compact layout" : "Clean fit"}</strong>
+                </span>
+              </div>
+            );
+          })()}
+
+          <div className="overflow-auto max-h-[750px] rounded-md shadow-sm border border-[#D8D2C8]">
+            <TemplateComp data={generatedContent} />
           </div>
         </div>
       </div>
 
-      {/* ATS Readability & Parser Audit Modal */}
       {showAtsModal && (
         <AtsAuditModal
           report={atsReport}

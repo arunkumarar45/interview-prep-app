@@ -10,9 +10,9 @@
 
 import { Router, Request, Response } from "express";
 import multer from "multer";
-import pdfParse from "pdf-parse";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
 import { handleAIError } from "../lib/ai/aiErrorHandler";
+import { parsePdfSafely } from "../lib/textUtils";
 import type { QuizQuestion } from "./quiz";
 
 const router = Router();
@@ -35,7 +35,19 @@ const upload = multer({
 
 router.post(
   "/",
-  upload.single("pdf"),
+  (req: Request, res: Response, next) => {
+    upload.single("pdf")(req, res, (err: unknown) => {
+      if (err) {
+        const msg =
+          (err as { code?: string; message?: string }).code === "LIMIT_FILE_SIZE"
+            ? "PDF exceeds the 10 MB size limit. Please compress or split your notes."
+            : (err as Error).message || "Invalid PDF upload.";
+        res.status(400).json({ error: msg });
+        return;
+      }
+      next();
+    });
+  },
   async (req: Request, res: Response): Promise<void> => {
     if (!req.file) {
       res.status(400).json({ error: "No PDF file uploaded (field name must be 'pdf')" });
@@ -61,7 +73,7 @@ router.post(
     // ── 1. Parse PDF ──────────────────────────────────────────────────────────
     let noteText: string;
     try {
-      const parsed = await pdfParse(req.file.buffer);
+      const parsed = await parsePdfSafely(req.file.buffer);
       noteText = parsed.text.trim();
     } catch (err) {
       console.error(

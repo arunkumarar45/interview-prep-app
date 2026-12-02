@@ -1,85 +1,70 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
   <defs>
-    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#060d1f" />
-      <stop offset="50%" stop-color="#0a1428" />
-      <stop offset="100%" stop-color="#060d1f" />
+    <linearGradient id="bgWarm" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F9F7F2" />
+      <stop offset="100%" stop-color="#F0ECE1" />
     </linearGradient>
-    <linearGradient id="glow-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4f6ef7" stop-opacity="0.3" />
-      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.1" />
+    <linearGradient id="terracottaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D96B42" />
+      <stop offset="100%" stop-color="#C2572F" />
     </linearGradient>
-    <linearGradient id="text-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#4f6ef7" />
-      <stop offset="100%" stop-color="#2dd4bf" />
-    </linearGradient>
-    <filter id="blur-filter" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="80" />
-    </filter>
   </defs>
 
   <!-- Background -->
-  <rect width="1200" height="630" fill="url(#bg-grad)" />
+  <rect width="1200" height="630" fill="url(#bgWarm)" />
 
-  <!-- Ambient Glow -->
-  <circle cx="200" cy="150" r="250" fill="url(#glow-grad)" filter="url(#blur-filter)" />
-  <circle cx="1000" cy="450" r="300" fill="url(#glow-grad)" filter="url(#blur-filter)" />
+  <!-- Subtle Architectural Grid Accent -->
+  <line x1="80" y1="0" x2="80" y2="630" stroke="#E5E0D8" stroke-width="1.5" stroke-dasharray="6 6" />
+  <line x1="1120" y1="0" x2="1120" y2="630" stroke="#E5E0D8" stroke-width="1.5" stroke-dasharray="6 6" />
+  <line x1="0" y1="550" x2="1200" y2="550" stroke="#E5E0D8" stroke-width="1.5" />
 
-  <!-- Grid Lines (Subtle) -->
-  <g stroke="rgba(255,255,255,0.04)" stroke-width="1">
-    <line x1="0" y1="105" x2="1200" y2="105" />
-    <line x1="0" y1="210" x2="1200" y2="210" />
-    <line x1="0" y1="315" x2="1200" y2="315" />
-    <line x1="0" y1="420" x2="1200" y2="420" />
-    <line x1="0" y1="525" x2="1200" y2="525" />
-    <line x1="200" y1="0" x2="200" y2="630" />
-    <line x1="400" y1="0" x2="400" y2="630" />
-    <line x1="600" y1="0" x2="600" y2="630" />
-    <line x1="800" y1="0" x2="800" y2="630" />
-    <line x1="1000" y1="0" x2="1000" y2="630" />
+  <!-- Brand Symbol (Scale 1.4) -->
+  <g transform="translate(120, 110) scale(1.6)">
+    <rect x="13" y="13" width="9" height="38" rx="4.5" fill="#24231F" />
+    <path d="M28 13H42C48.0751 13 53 17.9249 53 24C53 30.0751 48.0751 35 42 35H32.5V39.5C32.5 41.9853 30.4853 44 28 44V13Z" fill="url(#terracottaGrad)" />
+    <circle cx="41" cy="24" r="4.5" fill="#F9F7F2" />
   </g>
 
-  <!-- Logo Icon Badge -->
-  <rect x="100" y="80" width="64" height="64" rx="18" fill="#4f6ef7" />
-  <path d="M124 100 C 120 100 116 104 116 108 C 116 111 118 114 121 115 C 118 117 116 120 116 124 C 116 128 120 132 124 132 C 127 132 130 130 132 127 C 134 130 137 132 140 132 C 144 132 148 128 148 124 C 148 120 146 117 143 115 C 146 114 148 111 148 108 C 148 104 144 100 140 100 C 137 100 134 102 132 105 C 130 102 127 100 124 100 Z" fill="white" />
-
-  <!-- Logo Brand Text -->
-  <text x="180" y="122" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="28" fill="white" letter-spacing="-0.5">InterviewPrep AI</text>
-
-  <!-- Main Headline -->
-  <text x="100" y="250" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="64" fill="white" letter-spacing="-1.5">
-    Practice Real Interviews.
+  <!-- Wordmark -->
+  <text x="245" y="175" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.03em" fill="#24231F">
+    Interview<tspan fill="#D96B42">Prep</tspan>
   </text>
-  <text x="100" y="325" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="800" font-size="64" fill="url(#text-grad)" letter-spacing="-1.5">
-    Get Instant AI Feedback.
+  <rect x="560" y="135" width="56" height="32" rx="8" fill="#EFECE6" stroke="#DCD6CC" stroke-width="1.5" />
+  <text x="588" y="157" font-family="'JetBrains Mono', monospace" font-size="16" font-weight="700" fill="#66635B" text-anchor="middle">AI</text>
+
+  <!-- Hero Headline -->
+  <text x="120" y="275" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="52" font-weight="800" letter-spacing="-0.03em" fill="#24231F">
+    Interview Practice for Engineers,
+  </text>
+  <text x="120" y="340" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="52" font-weight="800" letter-spacing="-0.03em" fill="#D96B42">
+    Designed for Real Understanding.
   </text>
 
   <!-- Subtitle -->
-  <text x="100" y="405" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="500" font-size="24" fill="rgba(255,255,255,0.6)">
-    Canonical CS Quizzes • Voice &amp; Text Mock Interviews • Project Defense • ATS Resume Builder
+  <text x="120" y="405" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#66635B">
+    Master technical fundamentals, defend actual project code, and simulate realistic interviews.
+  </text>
+  <text x="120" y="440" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="22" font-weight="500" fill="#66635B">
+    Strictly Bring-Your-Own-Key. Zero platform data lock-in.
   </text>
 
   <!-- Feature Pills -->
-  <g transform="translate(100, 470)">
-    <!-- Pill 1 -->
-    <rect x="0" y="0" width="220" height="48" rx="24" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-    <text x="30" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="16" fill="#818cf8">18 CS Topic Quizzes</text>
+  <g transform="translate(120, 480)">
+    <rect x="0" y="0" width="180" height="42" rx="10" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.5" />
+    <text x="90" y="26" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="600" fill="#24231F" text-anchor="middle">Technical Quizzes</text>
 
-    <!-- Pill 2 -->
-    <rect x="240" y="0" width="230" height="48" rx="24" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-    <text x="270" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="16" fill="#2dd4bf">AI Mock Interview Room</text>
+    <rect x="195" y="0" width="200" height="42" rx="10" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.5" />
+    <text x="295" y="26" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="600" fill="#24231F" text-anchor="middle">Voice Mock Interviews</text>
 
-    <!-- Pill 3 -->
-    <rect x="490" y="0" width="240" height="48" rx="24" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-    <text x="520" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="16" fill="#60a5fa">ATS-Safe Resume Builder</text>
+    <rect x="410" y="0" width="185" height="42" rx="10" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.5" />
+    <text x="502" y="26" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="600" fill="#24231F" text-anchor="middle">Project Code Defense</text>
 
-    <!-- Pill 4: BYOK Badge -->
-    <rect x="750" y="0" width="230" height="48" rx="24" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.25)" stroke-width="1" />
-    <text x="780" y="30" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="16" fill="#34d399">100% BYOK Security</text>
+    <rect x="610" y="0" width="180" height="42" rx="10" fill="#FFFFFF" stroke="#E5E0D8" stroke-width="1.5" />
+    <text x="700" y="26" font-family="'Plus Jakarta Sans', sans-serif" font-size="14" font-weight="600" fill="#24231F" text-anchor="middle">ATS-Friendly Resumes</text>
   </g>
 
-  <!-- URL Tag -->
-  <text x="100" y="580" font-family="'JetBrains Mono', monospace" font-size="18" fill="rgba(255,255,255,0.4)" letter-spacing="1">
-    https://interviewprepai.me
+  <!-- Domain -->
+  <text x="120" y="590" font-family="'JetBrains Mono', monospace" font-size="16" font-weight="600" fill="#8C887E">
+    interviewprepai.me
   </text>
 </svg>

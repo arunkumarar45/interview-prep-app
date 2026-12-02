@@ -1,20 +1,10 @@
 // AII1/src/app/components/auth/ResetPasswordScreen.tsx
 // Dedicated Password Reset Screen for recovery sessions.
-// Handles:
-// - New password input with Show/Hide toggle
-// - Confirm password input
-// - Mismatched passwords check
-// - Weak password check (minimum 8 characters, letters + numbers)
-// - Supabase updateUser({ password })
-// - Success confirmation with transition to dashboard or login
-// - Expired/invalid recovery session error with retry link
 
 import { useState } from "react";
-import {
-  Brain, Lock, CheckCircle2, AlertCircle, Eye, EyeOff,
-  Loader2, ArrowRight
-} from "lucide-react";
+import { Lock, CheckCircle2, AlertCircle, Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { BrandLogo } from "../brand/BrandLogo";
 
 interface ResetPasswordScreenProps {
   onSuccess: () => void;
@@ -33,7 +23,6 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
     e.preventDefault();
     setError(null);
 
-    // 1. Validation: password length & strength
     if (password.length < 8) {
       setError("Password must be at least 8 characters long.");
       return;
@@ -54,7 +43,10 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
       });
 
       if (updateError) {
-        if (updateError.message.toLowerCase().includes("session") || updateError.message.toLowerCase().includes("expired")) {
+        if (
+          updateError.message.toLowerCase().includes("session") ||
+          updateError.message.toLowerCase().includes("expired")
+        ) {
           setError("Your password reset link has expired or is invalid. Please request a new reset email.");
         } else {
           setError(updateError.message || "Failed to update password. Please try again.");
@@ -65,7 +57,7 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
       setSuccess(true);
       setTimeout(() => {
         onSuccess();
-      }, 2000);
+      }, 1500);
     } catch (err) {
       setError((err as Error).message || "An unexpected error occurred.");
     } finally {
@@ -74,56 +66,49 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
   };
 
   return (
-    <div className="min-h-screen bg-[#060d1f] flex items-center justify-center p-6 text-white">
-      <div className="w-full max-w-md bg-[#0a1428] border border-white/10 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
-        {/* Glow */}
-        <div className="absolute -top-20 -left-20 w-48 h-48 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Logo */}
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center">
-            <Brain className="w-5 h-5 text-white" />
-          </div>
-          <span className="font-['Plus_Jakarta_Sans'] font-bold text-white text-base">
-            InterviewPrep AI
-          </span>
+    <div className="min-h-screen bg-[#F4F1EA] flex items-center justify-center p-6 text-[#24231F]">
+      <div className="w-full max-w-md bg-white border border-[#E5E0D8] rounded-xl p-8 shadow-sm">
+        <div className="mb-8">
+          <BrandLogo variant="full" theme="light" size="md" />
         </div>
 
         {success ? (
-          <div className="text-center py-6 space-y-4 animate-scale-up">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mx-auto">
-              <CheckCircle2 size={28} />
+          <div className="text-center py-6 space-y-4">
+            <div className="w-12 h-12 rounded-full bg-[#EEF6F1] border border-[#C5DEC9] flex items-center justify-center text-[#1E6B43] mx-auto">
+              <CheckCircle2 size={24} />
             </div>
-            <h2 className="text-xl font-bold font-['Plus_Jakarta_Sans'] text-white">Password Updated!</h2>
-            <p className="text-xs text-white/60">
-              Your password has been changed successfully. Redirecting you to your account...
+            <h2 className="text-xl font-bold text-[#24231F]">Password Updated</h2>
+            <p className="text-sm text-[#66635B]">
+              Your password has been changed successfully. Redirecting to your workspace...
             </p>
             <button
               onClick={onSuccess}
-              className="mt-2 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+              className="mt-2 w-full py-2.5 rounded-lg bg-[#D96B42] hover:bg-[#C2572F] text-white font-semibold text-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5"
             >
-              Continue to Dashboard <ArrowRight size={13} />
+              Continue to Dashboard <ArrowRight size={14} />
             </button>
           </div>
         ) : (
           <div>
-            <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans'] text-white mb-1.5">
+            <h1 className="text-2xl font-bold text-[#24231F] mb-1.5">
               Reset Your Password
-            </h2>
-            <p className="text-xs text-white/50 mb-6">
-              Enter and confirm your new secure password below.
+            </h1>
+            <p className="text-sm text-[#66635B] mb-6">
+              Enter and confirm your new password below.
             </p>
 
             {error && (
-              <div className="mb-5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-300 flex items-start gap-2.5">
-                <AlertCircle size={15} className="shrink-0 mt-0.5" />
+              <div role="alert" className="mb-5 p-3.5 rounded-lg bg-[#FCEEEE] border border-[#F0C6C4] text-xs text-[#8E1C16] flex items-start gap-2.5">
+                <AlertCircle size={15} className="shrink-0 mt-0.5 text-[#B3261E]" />
                 <span>{error}</span>
               </div>
             )}
 
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">New Password</label>
+                <label htmlFor="new-password-input" className="block text-xs font-semibold text-[#4A473F] mb-1.5">
+                  New Password
+                </label>
                 <div className="relative">
                   <input
                     id="new-password-input"
@@ -132,12 +117,12 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="At least 8 chars (letters & numbers)"
                     required
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 pr-10 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/25 transition-all"
+                    className="w-full bg-white border border-[#D8D2C8] rounded-lg px-3.5 py-2.5 pr-10 text-sm text-[#24231F] placeholder:text-[#8C887E] focus:outline-none focus:border-[#D96B42] focus:ring-2 focus:ring-[#D96B42]/15"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8C887E] hover:text-[#24231F] cursor-pointer"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -146,7 +131,9 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-white/60 mb-1.5">Confirm New Password</label>
+                <label htmlFor="confirm-password-input" className="block text-xs font-semibold text-[#4A473F] mb-1.5">
+                  Confirm New Password
+                </label>
                 <input
                   id="confirm-password-input"
                   type={showPassword ? "text" : "password"}
@@ -154,7 +141,7 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter your new password"
                   required
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-white/20 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/25 transition-all"
+                  className="w-full bg-white border border-[#D8D2C8] rounded-lg px-3.5 py-2.5 text-sm text-[#24231F] placeholder:text-[#8C887E] focus:outline-none focus:border-[#D96B42] focus:ring-2 focus:ring-[#D96B42]/15"
                 />
               </div>
 
@@ -163,7 +150,7 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
                   id="save-new-password-btn"
                   type="submit"
                   disabled={loading || !password || !confirmPassword}
-                  className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-blue-500/25"
+                  className="w-full py-2.5 rounded-lg bg-[#D96B42] hover:bg-[#C2572F] text-white font-semibold text-sm transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
                 >
                   {loading ? (
                     <>
@@ -183,7 +170,7 @@ export function ResetPasswordScreen({ onSuccess, onCancel }: ResetPasswordScreen
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="text-xs text-white/40 hover:text-white/70 transition-colors cursor-pointer"
+                  className="text-xs text-[#66635B] hover:text-[#24231F] transition-colors cursor-pointer"
                 >
                   Cancel and return to sign in
                 </button>

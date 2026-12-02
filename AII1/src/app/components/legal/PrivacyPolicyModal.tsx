@@ -1,9 +1,8 @@
 // AII1/src/app/components/legal/PrivacyPolicyModal.tsx
 // Comprehensive, truthful Privacy Policy for InterviewPrep AI.
-// Accurately explains BYOK, AES-256-GCM encryption, resume parsing, Supabase storage,
-// zero data selling, and GDPR-compliant account deletion.
 
-import { Shield, X, Lock, Database, Trash2, CheckCircle2 } from "lucide-react";
+import { useEffect } from "react";
+import { Shield, X } from "lucide-react";
 
 interface PrivacyPolicyModalProps {
   isOpen: boolean;
@@ -11,6 +10,15 @@ interface PrivacyPolicyModalProps {
 }
 
 export function PrivacyPolicyModal({ isOpen, onClose }: PrivacyPolicyModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
@@ -18,105 +26,86 @@ export function PrivacyPolicyModal({ isOpen, onClose }: PrivacyPolicyModalProps)
       role="dialog"
       aria-modal="true"
       aria-labelledby="privacy-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#24231F]/45 backdrop-blur-[2px]"
+      onClick={onClose}
     >
-      <div className="relative w-full max-w-2xl max-h-[85vh] bg-[#0a1428] border border-white/10 rounded-2xl shadow-2xl flex flex-col text-white">
+      <div
+        className="relative w-full max-w-2xl max-h-[85vh] bg-white border border-[#E5E0D8] rounded-xl shadow-xl flex flex-col text-[#24231F]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-white/8 shrink-0">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-[#E5E0D8] bg-[#FAF8F5] rounded-t-xl shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#4f6ef7]/15 border border-[#4f6ef7]/25 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-[#818cf8]" />
-            </div>
+            <Shield className="w-5 h-5 text-[#D96B42]" />
             <div>
-              <h2 id="privacy-modal-title" className="text-lg font-bold font-['Plus_Jakarta_Sans'] text-white">
+              <h2 id="privacy-modal-title" className="text-lg font-bold text-[#24231F]">
                 Privacy Policy
               </h2>
-              <p className="text-xs text-white/40">Last updated: November 30, 2026</p>
+              <p className="text-xs text-[#66635B]">Last updated: December 1, 2026</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-white/40 hover:text-white rounded-lg hover:bg-white/5 transition-colors cursor-pointer"
-            aria-label="Close dialog"
+            className="p-2 text-[#66635B] hover:text-[#24231F] rounded-lg hover:bg-[#EFECE6] transition-colors cursor-pointer"
+            aria-label="Close privacy policy dialog"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="overflow-y-auto p-6 space-y-6 text-sm text-white/70 leading-relaxed font-sans">
-          <section className="space-y-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-emerald-400" /> 1. Bring Your Own Key (BYOK) &amp; AI Security
+        <div className="overflow-y-auto px-6 py-6 space-y-6 text-sm text-[#4A473F] leading-relaxed">
+          <section className="space-y-2 pb-5 border-b border-[#EFECE6]">
+            <h3 className="text-base font-bold text-[#24231F]">
+              1. Bring Your Own Key (BYOK) &amp; Key Security
             </h3>
             <p>
-              InterviewPrep AI operates strictly on a Bring-Your-Own-Key model. We do not use shared platform API keys
-              or bill you for AI inference. When you provide your Google Gemini API key:
+              InterviewPrep AI operates strictly on a Bring-Your-Own-Key architecture. We do not use shared platform API keys
+              or pool your requests with other visitors. When you connect your personal Google Gemini API key:
             </p>
-            <ul className="list-disc pl-5 space-y-1 text-white/60">
-              <li>It is encrypted server-side using <strong>AES-256-GCM</strong> with authenticated tags before being stored in the database.</li>
-              <li>Your plaintext API key is <strong>never logged</strong> and <strong>never returned</strong> in any API response.</li>
-              <li>Only the last 4 characters are shown to you for identification (e.g. ••••••••••••A1B2).</li>
-              <li>Requests to Gemini are sent directly with your credentials from the server, and your quota is consumed from your own Google AI Studio account.</li>
-              <li>You can delete your API key at any time from Settings, which immediately erases the encrypted ciphertext.</li>
+            <ul className="list-disc pl-5 space-y-1.5 text-[#66635B]">
+              <li>Your key is encrypted server-side using <strong>AES-256-GCM</strong> with authenticated encryption tags before storage.</li>
+              <li>Plaintext API keys are <strong>never logged</strong> and <strong>never returned</strong> in API responses or client storage.</li>
+              <li>Only the last 4 characters are shown in settings so you can identify which key is active.</li>
+              <li>AI requests use your stored key on your behalf, consuming quota from your own Google AI Studio account.</li>
+              <li>You can disconnect and erase your stored key at any time from Settings.</li>
             </ul>
           </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Database className="w-4 h-4 text-blue-400" /> 2. Data We Collect &amp; Store
-            </h3>
-            <p>To provide practice tracking and intelligence, we store:</p>
-            <ul className="list-disc pl-5 space-y-1 text-white/60">
-              <li><strong>Account Info:</strong> Email address, name, and Supabase auth identifier.</li>
-              <li><strong>Practice History:</strong> Quiz attempts, mock interview transcripts, technical/communication scores, and detected competencies.</li>
-              <li><strong>Resumes:</strong> Resume sections, job titles, and experience items that you explicitly save in the ATS Resume Builder.</li>
-              <li><strong>Uploaded Files:</strong> Study note PDFs and project ZIP archives are processed in-memory during extraction and are <strong>not stored permanently on disk</strong>.</li>
+          <section className="space-y-2 pb-5 border-b border-[#EFECE6]">
+            <h3 className="text-base font-bold text-[#24231F]">2. Data We Store</h3>
+            <ul className="list-disc pl-5 space-y-1.5 text-[#66635B]">
+              <li><strong>Account details:</strong> Email address, display name, education preferences, and authentication ID via Supabase Auth.</li>
+              <li><strong>Practice history:</strong> Completed quiz attempts, interview transcripts, scores, and competencies for review.</li>
+              <li><strong>Resumes:</strong> Only resume sections you explicitly choose to save in the Resume Studio.</li>
+              <li><strong>Uploaded files:</strong> Lecture note PDFs and project ZIP archives are parsed in memory to generate results and are not persisted as raw files on disk.</li>
             </ul>
           </section>
 
-          <section className="space-y-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-cyan-400" /> 3. How Data is Sent to AI Providers
-            </h3>
-            <p>
-              When you generate a quiz from notes, request mock interview feedback, or analyze a project repository,
-              the relevant text snippets are sent to Google Gemini via your personal API key. We wrap all user-provided
-              content in strict data boundaries to guard against prompt injection. Google processes your prompts under
-              their Google AI Studio API Terms of Service.
+          <section className="space-y-2 pb-5 border-b border-[#EFECE6]">
+            <h3 className="text-base font-bold text-[#24231F]">3. Third-Party Processing</h3>
+            <p className="text-[#66635B]">
+              When you initiate an AI action (quiz generation, mock interview evaluation, code analysis, or resume bullet feedback),
+              relevant excerpts are transmitted to the Google Gemini API using your personal key under Google AI Studio's API Terms of Service.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-red-400" /> 4. Data Deletion &amp; GDPR Compliance
-            </h3>
-            <p>
-              You maintain 100% ownership of your data. You can delete individual items (resumes, API keys) or hard-delete
-              your entire account directly from your Profile screen (via <code>DELETE /api/account</code>). Deleting your
-              account cascades and permanently purges all your quiz attempts, interview records, saved resumes, competency
-              scores, misconceptions, usage records, and auth credentials.
-            </p>
-          </section>
-
-          <section className="space-y-2">
-            <h3 className="text-base font-bold text-white">5. Contact Us</h3>
-            <p>
-              If you have any questions or data privacy requests, you can contact us at{" "}
-              <a href="mailto:support@interviewprepai.me" className="text-[#818cf8] underline">
-                support@interviewprepai.me
-              </a>.
+            <h3 className="text-base font-bold text-[#24231F]">4. Permanent Account &amp; Data Deletion</h3>
+            <p className="text-[#66635B]">
+              You maintain full ownership of your data. You can delete individual resumes, remove your API key, or permanently delete
+              your entire account from Account Settings, which cascades removal across quiz attempts, interviews, resumes, and credentials.
             </p>
           </section>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-white/8 flex justify-end shrink-0">
+        <div className="px-6 py-4 border-t border-[#E5E0D8] bg-[#FAF8F5] rounded-b-xl flex justify-end shrink-0">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-white transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-lg bg-[#24231F] hover:bg-[#3A3832] text-[#F4F1EA] text-sm font-semibold transition-colors cursor-pointer"
           >
-            I Understand
+            Close
           </button>
         </div>
       </div>

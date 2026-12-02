@@ -44,21 +44,23 @@ async function handleExpiredSession() {
   }
 }
 
-/**
- * Fetch an /api/* endpoint with the current user's Supabase JWT attached.
- *
- * - Automatically sets Content-Type: application/json for JSON bodies.
- * - For FormData bodies (file uploads) Content-Type is intentionally omitted
- *   so the browser can set the correct multipart boundary.
- * - On 401 Unauthorized: attempts to refresh the Supabase session and retries once.
- *   If still 401, signs out and dispatches 'auth:session-expired' event.
- * - Supports 204 No Content responses safely.
- * - Throws an Error with the server's error message on non-2xx responses.
- */
-export async function apiFetch<T>(
+async function executeFetch(path: string, options: RequestInit): Promise<Response> {
+  try {
+    return await fetch(resolveUrl(path), options);
+  } catch (err) {
+    if (err instanceof TypeError) {
+      throw new Error(
+        "Unable to connect to the API server. Make sure both the frontend and backend (port 3001) servers are running."
+      );
+    }
+    throw err;
+  }
+}
+
+async function performAuthenticatedFetch(
   path: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const isFormData = options.body instanceof FormData;
   let authHeaders = await getAuthHeaders(isFormData);
 
@@ -67,12 +69,8 @@ export async function apiFetch<T>(
     ...(options.headers as Record<string, string>),
   };
 
-  let response = await fetch(resolveUrl(path), {
-    ...options,
-    headers,
-  });
+  let response = await executeFetch(path, { ...options, headers });
 
-  // Handle 401 Unauthorized: Attempt token refresh once
   if (response.status === 401) {
     if (!isRefreshing) {
       isRefreshing = true;
@@ -84,10 +82,7 @@ export async function apiFetch<T>(
             ...authHeaders,
             ...(options.headers as Record<string, string>),
           };
-          response = await fetch(resolveUrl(path), {
-            ...options,
-            headers,
-          });
+          response = await executeFetch(path, { ...options, headers });
         }
       } catch {
         // ignore
@@ -103,11 +98,15 @@ export async function apiFetch<T>(
   }
 
   if (!response.ok) {
-    // Parse the server's error body if possible; fall back to HTTP status text.
-    // Handle both flat { error: string } and nested { error: { message: string } } shapes.
+    const fallbackError =
+      response.status >= 500 && !API_BASE
+        ? `Backend API unavailable (HTTP ${response.status}). Make sure the backend server is running on port 3001.`
+        : `HTTP ${response.status}: ${response.statusText}`;
+
     const body = await response
       .json()
-      .catch(() => ({ error: `HTTP ${response.status}: ${response.statusText}` }));
+      .catch(() => ({ error: fallbackError }));
+
     const msg =
       typeof body?.error === "string"
         ? body.error
@@ -131,6 +130,18 @@ export async function apiFetch<T>(
 
     throw new Error(msg);
   }
+
+  return response;
+}
+
+/**
+ * Fetch an /api/* endpoint with the current user's Supabase JWT attached.
+ */
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const response = await performAuthenticatedFetch(path, options);
 
   // Handle 204 No Content or zero-length bodies cleanly
   if (response.status === 204 || response.headers.get("content-length") === "0") {
@@ -142,76 +153,12 @@ export async function apiFetch<T>(
 
 /**
  * Like apiFetch but returns a raw Blob — for binary responses such as PDF exports.
- * Attaches the Authorization header so authenticated download endpoints work.
  */
 export async function apiFetchBlob(
   path: string,
   options: RequestInit = {}
 ): Promise<Blob> {
-  const isFormData = options.body instanceof FormData;
-  let authHeaders = await getAuthHeaders(isFormData);
-
-  let headers: Record<string, string> = {
-    ...authHeaders,
-    ...(options.headers as Record<string, string>),
-  };
-
-  let response = await fetch(resolveUrl(path), { ...options, headers });
-
-  if (response.status === 401) {
-    if (!isRefreshing) {
-      isRefreshing = true;
-      try {
-        const { data, error } = await supabase.auth.refreshSession();
-        if (!error && data?.session) {
-          authHeaders = await getAuthHeaders(isFormData);
-          headers = {
-            ...authHeaders,
-            ...(options.headers as Record<string, string>),
-          };
-          response = await fetch(resolveUrl(path), { ...options, headers });
-        }
-      } catch {
-        // ignore
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    if (response.status === 401) {
-      await handleExpiredSession();
-      throw new Error("Your session has expired. Please sign in again.");
-    }
-  }
-
-  if (!response.ok) {
-    const body = await response
-      .json()
-      .catch(() => ({ error: `HTTP ${response.status}: ${response.statusText}` }));
-    const msg =
-      typeof body?.error === "string"
-        ? body.error
-        : typeof body?.error?.message === "string"
-          ? body.error.message
-          : `Request to ${path} failed`;
-
-    const errorCode = body?.error?.code || body?.code;
-    if (
-      errorCode === "NO_API_KEY" ||
-      (response.status === 403 && msg.toLowerCase().includes("api key"))
-    ) {
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(
-          new CustomEvent("ai:key-required", {
-            detail: { message: msg },
-          })
-        );
-      }
-    }
-
-    throw new Error(msg);
-  }
-
+  const response = await performAuthenticatedFetch(path, options);
   return response.blob();
 }
 

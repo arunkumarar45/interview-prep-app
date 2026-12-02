@@ -14,6 +14,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
 import type { QuestionBlueprint } from "../lib/questionBlueprint";
 import { updateCompetencyScore, resolveMisconception } from "../lib/masteryEngine";
+import { countFillerWords } from "../lib/textUtils";
 
 export interface TechnicalDimensions {
   correctness: number;           // 0–100: factual accuracy
@@ -45,6 +46,7 @@ export interface TechnicalEvaluationResult {
   // Legacy fields for backward compatibility with existing frontend
   technicalScore: number;
   communicationScore: number;
+  fillerWords: Array<{ word: string; count: number }>;
 }
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
@@ -281,6 +283,7 @@ export async function evaluateTechnical(
     // Legacy compat
     technicalScore: Math.round((dimensions.correctness + dimensions.completeness + dimensions.conceptualDepth) / 3),
     communicationScore: Math.round((dimensions.clarity + dimensions.communication) / 2),
+    fillerWords: countFillerWords(answer),
   };
 
   // ── Async post-evaluation: update competency scores + store misconceptions ──

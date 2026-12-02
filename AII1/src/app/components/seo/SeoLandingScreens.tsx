@@ -1,243 +1,249 @@
 // AII1/src/app/components/seo/SeoLandingScreens.tsx
-// High-value, indexable landing views for core search queries:
+// Clean, factual public landing pages for core search routes:
 // - /ai-mock-interview
 // - /resume-analyzer
 // - /technical-interview-practice
 // - /project-interview-preparation
 
-import { Brain, Mic2, FileText, Code2, Sparkles, ArrowRight, CheckCircle2, Shield, ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { BrandLogo } from "../brand/BrandLogo";
+import { TOPIC_REGISTRY } from "../../../lib/topicRegistry";
 
 interface SeoLandingProps {
   onStart: () => void;
   onHome: () => void;
 }
 
-export function AiMockInterviewLanding({ onStart, onHome }: SeoLandingProps) {
+function PublicShell({
+  onHome,
+  ctaLabel,
+  onStart,
+  children,
+}: {
+  onHome: () => void;
+  ctaLabel: string;
+  onStart: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="min-h-screen bg-[#060d1f] text-white">
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-white/5 max-w-6xl mx-auto">
-        <button onClick={onHome} className="flex items-center gap-2 text-sm text-white/60 hover:text-white cursor-pointer">
-          <ArrowLeft className="w-4 h-4" /> Back to Home
-        </button>
-        <button onClick={onStart} className="px-4 py-2 bg-[#4f6ef7] hover:bg-[#3d5ce5] rounded-xl text-sm font-semibold transition-all cursor-pointer">
-          Start Practice
-        </button>
-      </nav>
-
-      <main className="max-w-4xl mx-auto px-6 py-16 space-y-12">
-        <div className="text-center space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-500/10 text-teal-300 border border-teal-500/20">
-            <Mic2 className="w-3.5 h-3.5" /> AI Mock Interview Room
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold font-['Plus_Jakarta_Sans'] tracking-tight">
-            AI Mock Interviews with Real-Time Voice &amp; Text Feedback
-          </h1>
-          <p className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed">
-            Practice technical coding rounds, system design discussions, and HR behavioral questions with an adaptive AI coach.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Adaptive Questioning</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Questions adjust to your performance dynamically using competency tracking and blueprint scoring.
-            </p>
+    <div className="min-h-screen bg-[#F4F1EA] text-[#24231F]">
+      <header className="border-b border-[#E5E0D8] bg-[#F4F1EA]/95 backdrop-blur-xs sticky top-0 z-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={onHome}
+              className="text-xs font-semibold text-[#66635B] hover:text-[#24231F] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Home
+            </button>
+            <span className="text-[#DCD6CC]">|</span>
+            <BrandLogo variant="full" theme="light" size="sm" />
           </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Speech &amp; Filler Analysis</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Detects filler words ("um", "like", "actually") and measures communication clarity alongside technical depth.
-            </p>
-          </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">100% BYOK Privacy</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Your audio transcripts and answers are evaluated with your personal Gemini key. Never used for public training.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-8 rounded-3xl bg-gradient-to-br from-[#0d1730] to-[#0a1428] border border-[#4f6ef7]/20 text-center space-y-6">
-          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans']">Ready to test your interview skills?</h2>
-          <p className="text-sm text-white/50 max-w-xl mx-auto">
-            Simulate a full technical or behavioral session in under 15 minutes.
-          </p>
           <button
             onClick={onStart}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-base font-bold bg-[#4f6ef7] hover:bg-[#3d5ce5] text-white shadow-lg shadow-[#4f6ef7]/25 transition-all cursor-pointer"
+            className="px-4 py-2 bg-[#D96B42] hover:bg-[#C2572F] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
           >
-            Launch Interview Simulator <ArrowRight className="w-4 h-4" />
+            {ctaLabel}
           </button>
         </div>
-      </main>
+      </header>
+      <main className="max-w-4xl mx-auto px-4 sm:px-8 py-14 space-y-12">{children}</main>
     </div>
+  );
+}
+
+export function AiMockInterviewLanding({ onStart, onHome }: SeoLandingProps) {
+  return (
+    <PublicShell onHome={onHome} ctaLabel="Open Interview Room" onStart={onStart}>
+      <div className="space-y-4">
+        <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+          Mock Interview Room
+        </p>
+        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#24231F]">
+          Practice Technical &amp; Behavioral Interviews in Voice or Text
+        </h1>
+        <p className="text-base sm:text-lg text-[#66635B] max-w-2xl leading-relaxed">
+          Rehearse structured engineering, behavioral, resume deep-dive, and project defense questions with evaluation feedback anchored in clear rubrics.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 border-y border-[#E5E0D8] py-8">
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">4 Real Interview Modes</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Switch between CS Technical rounds, HR STAR stories, Resume claim verification, and Repository defense.
+          </p>
+        </div>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Clarity &amp; Filler Feedback</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Checks concept coverage, STAR completeness, ownership phrasing, and conversational filler frequency.
+          </p>
+        </div>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Strict BYOK Control</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Runs directly on your personal encrypted Gemini API key with full transcript history in your account.
+          </p>
+        </div>
+      </div>
+
+      <div className="p-8 rounded-xl bg-white border border-[#E5E0D8] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-[#24231F]">Start a Practice Interview</h2>
+          <p className="text-sm text-[#66635B] mt-1">Sign in, connect your Gemini key, and launch your session.</p>
+        </div>
+        <button
+          onClick={onStart}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold bg-[#D96B42] hover:bg-[#C2572F] text-white transition-colors cursor-pointer shrink-0"
+        >
+          Open Interview Room <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </PublicShell>
   );
 }
 
 export function ResumeAnalyzerLanding({ onStart, onHome }: SeoLandingProps) {
   return (
-    <div className="min-h-screen bg-[#060d1f] text-white">
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-white/5 max-w-6xl mx-auto">
-        <button onClick={onHome} className="flex items-center gap-2 text-sm text-white/60 hover:text-white cursor-pointer">
-          <ArrowLeft className="w-4 h-4" /> Back to Home
-        </button>
-        <button onClick={onStart} className="px-4 py-2 bg-[#2dd4bf] hover:bg-[#20b8a4] text-black font-semibold rounded-xl text-sm transition-all cursor-pointer">
-          Build Resume
-        </button>
-      </nav>
+    <PublicShell onHome={onHome} ctaLabel="Open Resume Studio" onStart={onStart}>
+      <div className="space-y-4">
+        <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+          Resume Studio
+        </p>
+        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#24231F]">
+          ATS-Friendly Single-Column Resumes &amp; Bullet Auditing
+        </h1>
+        <p className="text-base sm:text-lg text-[#66635B] max-w-2xl leading-relaxed">
+          Draft, organize, and export clean multi-page resumes without multi-column clutter. Audit bullets for action verbs and verify PDF text extraction.
+        </p>
+      </div>
 
-      <main className="max-w-4xl mx-auto px-6 py-16 space-y-12">
-        <div className="text-center space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
-            <FileText className="w-3.5 h-3.5" /> ATS Resume Builder &amp; Audit
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold font-['Plus_Jakarta_Sans'] tracking-tight">
-            ATS-Safe Resume Builder &amp; Content Polisher
-          </h1>
-          <p className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed">
-            Create multi-page, recruiter-approved technical resumes with action-verb polishing, live ATS compliance auditing, and clean PDF export.
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 border-y border-[#E5E0D8] py-8">
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Parser Readability Check</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Compiles your PDF and verifies selectable text, standard section headings, and contact detectability.
           </p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Live ATS Audit</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Verifies selectable text, heading semantics, bullet length, and contact formatting to avoid ATS parsing drops.
-            </p>
-          </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Action Verb Polishing</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Transform passive experience descriptions into high-impact, quantifiable technical bullet points with Gemini AI.
-            </p>
-          </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Multi-Template PDF Export</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Choose between Classic, Modern, and Compact layouts. Clean vector text rendering powered by pdf-lib.
-            </p>
-          </div>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Grounded Project Bullets</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Extract factual project stack and bullet summaries directly from your uploaded ZIP or public GitHub code.
+          </p>
         </div>
-
-        <div className="p-8 rounded-3xl bg-gradient-to-br from-[#0d1730] to-[#0a1428] border border-[#2dd4bf]/20 text-center space-y-6">
-          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans']">Upgrade your technical resume today</h2>
-          <button
-            onClick={onStart}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-base font-bold bg-[#2dd4bf] hover:bg-[#20b8a4] text-black shadow-lg shadow-[#2dd4bf]/20 transition-all cursor-pointer"
-          >
-            Open Resume Studio <ArrowRight className="w-4 h-4" />
-          </button>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Three Clean Layouts</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Switch instantaneously between Classic Serif, Modern Clean, and Compact single-column PDF templates.
+          </p>
         </div>
-      </main>
-    </div>
+      </div>
+
+      <div className="p-8 rounded-xl bg-white border border-[#E5E0D8] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-[#24231F]">Draft or Refine Your Resume</h2>
+          <p className="text-sm text-[#66635B] mt-1">Import an existing PDF draft or start cleanly from scratch.</p>
+        </div>
+        <button
+          onClick={onStart}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold bg-[#D96B42] hover:bg-[#C2572F] text-white transition-colors cursor-pointer shrink-0"
+        >
+          Open Resume Studio <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </PublicShell>
   );
 }
 
 export function TechnicalPracticeLanding({ onStart, onHome }: SeoLandingProps) {
   return (
-    <div className="min-h-screen bg-[#060d1f] text-white">
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-white/5 max-w-6xl mx-auto">
-        <button onClick={onHome} className="flex items-center gap-2 text-sm text-white/60 hover:text-white cursor-pointer">
-          <ArrowLeft className="w-4 h-4" /> Back to Home
+    <PublicShell onHome={onHome} ctaLabel="Start Topic Quiz" onStart={onStart}>
+      <div className="space-y-4">
+        <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+          {TOPIC_REGISTRY.length} Canonical CS Subjects
+        </p>
+        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#24231F]">
+          Technical Interview Practice Across Core Computer Science
+        </h1>
+        <p className="text-base sm:text-lg text-[#66635B] max-w-2xl leading-relaxed">
+          Generate focused multiple-choice drills across {TOPIC_REGISTRY.length} core engineering subjects or upload your own lecture PDFs for instant testing.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-y border-[#E5E0D8] py-8">
+        {TOPIC_REGISTRY.slice(0, 12).map((t) => (
+          <div key={t.id} className="p-3.5 rounded-lg bg-white border border-[#E5E0D8] text-sm font-semibold text-[#24231F] flex items-center gap-2">
+            <Check className="w-3.5 h-3.5 text-[#D96B42] shrink-0" />
+            <span className="truncate">{t.name}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="p-8 rounded-xl bg-white border border-[#E5E0D8] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-[#24231F]">Test Your Fundamentals</h2>
+          <p className="text-sm text-[#66635B] mt-1">Select difficulty, question count, and review detailed explanations.</p>
+        </div>
+        <button
+          onClick={onStart}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold bg-[#D96B42] hover:bg-[#C2572F] text-white transition-colors cursor-pointer shrink-0"
+        >
+          Start Topic Practice <ArrowRight className="w-4 h-4" />
         </button>
-        <button onClick={onStart} className="px-4 py-2 bg-[#4f6ef7] hover:bg-[#3d5ce5] rounded-xl text-sm font-semibold transition-all cursor-pointer">
-          Start Quiz
-        </button>
-      </nav>
-
-      <main className="max-w-4xl mx-auto px-6 py-16 space-y-12">
-        <div className="text-center space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/10 text-violet-300 border border-violet-500/20">
-            <Brain className="w-3.5 h-3.5" /> 18 CS Domains
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold font-['Plus_Jakarta_Sans'] tracking-tight">
-            Canonical Computer Science Practice &amp; Quizzes
-          </h1>
-          <p className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed">
-            Master Operating Systems, DBMS, Computer Networks, OOP, System Design, Java, Spring Boot, and Algorithms with instant grading.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center">
-          {["Operating Systems", "Database Systems (DBMS)", "Computer Networks", "OOP & Design Patterns", "Data Structures & Algos", "System Design", "Java & JVM Internals", "Spring Boot", "Python & Backend"].map((topic) => (
-            <div key={topic} className="p-4 rounded-xl bg-white/4 border border-white/6 text-sm font-medium text-white/80">
-              {topic}
-            </div>
-          ))}
-        </div>
-
-        <div className="p-8 rounded-3xl bg-gradient-to-br from-[#0d1730] to-[#0a1428] border border-[#4f6ef7]/20 text-center space-y-6">
-          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans']">Ready to test your knowledge?</h2>
-          <button
-            onClick={onStart}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-base font-bold bg-[#4f6ef7] hover:bg-[#3d5ce5] text-white shadow-lg shadow-[#4f6ef7]/25 transition-all cursor-pointer"
-          >
-            Start Topic Practice <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      </main>
-    </div>
+      </div>
+    </PublicShell>
   );
 }
 
 export function ProjectDefenseLanding({ onStart, onHome }: SeoLandingProps) {
   return (
-    <div className="min-h-screen bg-[#060d1f] text-white">
-      <nav className="flex items-center justify-between px-6 py-5 border-b border-white/5 max-w-6xl mx-auto">
-        <button onClick={onHome} className="flex items-center gap-2 text-sm text-white/60 hover:text-white cursor-pointer">
-          <ArrowLeft className="w-4 h-4" /> Back to Home
-        </button>
-        <button onClick={onStart} className="px-4 py-2 bg-[#60a5fa] hover:bg-[#4b8ce0] text-black font-semibold rounded-xl text-sm transition-all cursor-pointer">
-          Analyze Project
-        </button>
-      </nav>
+    <PublicShell onHome={onHome} ctaLabel="Analyze Project" onStart={onStart}>
+      <div className="space-y-4">
+        <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+          Repository Defense
+        </p>
+        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#24231F]">
+          Defend Your Real Project Code in Engineering Interviews
+        </h1>
+        <p className="text-base sm:text-lg text-[#66635B] max-w-2xl leading-relaxed">
+          Upload a project ZIP archive or point to a public GitHub URL. Get code-grounded architecture notes, security observations, pitch coaching, and source-verified questions.
+        </p>
+      </div>
 
-      <main className="max-w-4xl mx-auto px-6 py-16 space-y-12">
-        <div className="text-center space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/20">
-            <Code2 className="w-3.5 h-3.5" /> Repository Grounded Defense
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold font-['Plus_Jakarta_Sans'] tracking-tight">
-            Defend Your GitHub &amp; Code Projects in Interviews
-          </h1>
-          <p className="text-lg text-white/60 max-w-2xl mx-auto leading-relaxed">
-            Upload your ZIP archive or paste a public GitHub repository. InterviewPrep AI analyzes your architecture, detects frameworks, and generates questions grounded in your actual code snippets.
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 border-y border-[#E5E0D8] py-8">
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Code-Verified Snippets</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Questions are verified against actual excerpts found in your source files, preventing generic or invented prompts.
           </p>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Source-Grounded Questions</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Every defense question includes the exact file and snippet from your repo so you can prepare realistic answers.
-            </p>
-          </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">2-Minute Pitch Script</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Generate an impactful spoken elevator pitch covering the problem statement, architecture, tech stack, and achievements.
-            </p>
-          </div>
-          <div className="p-6 rounded-2xl bg-white/4 border border-white/8 space-y-3">
-            <h3 className="font-bold text-base text-white">Anti-Hallucination Guard</h3>
-            <p className="text-sm text-white/50 leading-relaxed">
-              Deterministic string verification checks that source evidence exists in the repository before presenting questions.
-            </p>
-          </div>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Architecture &amp; Flow</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Reviews key files, detected frameworks, API endpoints, database tables, and potential gaps.
+          </p>
         </div>
-
-        <div className="p-8 rounded-3xl bg-gradient-to-br from-[#0d1730] to-[#0a1428] border border-[#60a5fa]/20 text-center space-y-6">
-          <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans']">Ready to defend your code?</h2>
-          <button
-            onClick={onStart}
-            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-base font-bold bg-[#60a5fa] hover:bg-[#4b8ce0] text-black shadow-lg shadow-[#60a5fa]/20 transition-all cursor-pointer"
-          >
-            Upload Repository <ArrowRight className="w-4 h-4" />
-          </button>
+        <div>
+          <h3 className="font-bold text-base text-[#24231F] mb-1.5">Pitch Delivery Coaching</h3>
+          <p className="text-sm text-[#66635B] leading-relaxed">
+            Practice 30s, 60s, and 2-minute spoken summaries scored on structure, simplicity, and personal ownership.
+          </p>
         </div>
-      </main>
-    </div>
+      </div>
+
+      <div className="p-8 rounded-xl bg-white border border-[#E5E0D8] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-xl font-bold text-[#24231F]">Prepare Your Next Project Walkthrough</h2>
+          <p className="text-sm text-[#66635B] mt-1">Supports `.zip` uploads up to 20 MB and public GitHub repositories.</p>
+        </div>
+        <button
+          onClick={onStart}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-lg text-sm font-semibold bg-[#D96B42] hover:bg-[#C2572F] text-white transition-colors cursor-pointer shrink-0"
+        >
+          Analyze a Repository <ArrowRight className="w-4 h-4" />
+        </button>
+      </div>
+    </PublicShell>
   );
 }

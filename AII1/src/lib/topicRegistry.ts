@@ -48,7 +48,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Collection choice trade-offs",
       "Exception propagation scenarios",
     ],
-    color: "bg-amber-500/15 text-amber-300 border-amber-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#f59e0b",
   },
   {
@@ -74,7 +74,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "GIL performance impact scenarios",
       "Memory leak via circular reference",
     ],
-    color: "bg-blue-500/15 text-blue-300 border-blue-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#3b82f6",
   },
   {
@@ -98,7 +98,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Closure-based encapsulation and memory implications",
       "Object prototype chain resolution",
     ],
-    color: "bg-yellow-500/15 text-yellow-300 border-yellow-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#eab308",
   },
   {
@@ -122,7 +122,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Generic type constraint formulation",
       "Discriminated union pattern matching",
     ],
-    color: "bg-blue-600/15 text-blue-400 border-blue-600/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#2563eb",
   },
   {
@@ -145,7 +145,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Virtual destructor importance in inheritance",
       "Move semantics vs copy constructor efficiency",
     ],
-    color: "bg-indigo-500/15 text-indigo-300 border-indigo-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#6366f1",
   },
   {
@@ -168,7 +168,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Memory leak & double-free prevention",
       "Stack frame layout explanation",
     ],
-    color: "bg-slate-500/15 text-slate-300 border-slate-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#64748b",
   },
 
@@ -196,7 +196,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Virtual DOM diffing algorithm explanation",
       "Context API performance vs Redux/Zustand",
     ],
-    color: "bg-cyan-500/15 text-cyan-300 border-cyan-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#06b6d4",
   },
   {
@@ -219,7 +219,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Hydration error diagnosis",
       "ISR cache invalidation strategies",
     ],
-    color: "bg-zinc-500/15 text-zinc-300 border-zinc-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#71717a",
   },
   {
@@ -243,7 +243,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Stream vs buffer memory usage for large files",
       "Custom error middleware design",
     ],
-    color: "bg-emerald-500/15 text-emerald-300 border-emerald-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#10b981",
   },
   {
@@ -267,7 +267,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Specificity calculation battle",
       "Centering techniques and z-index stacking context gotchas",
     ],
-    color: "bg-orange-500/15 text-orange-300 border-orange-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#f97316",
   },
 
@@ -295,7 +295,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "N+1 query problem diagnosis and resolution in Spring Data JPA",
       "How to implement JWT stateless security filter",
     ],
-    color: "bg-green-500/15 text-green-300 border-green-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#22c55e",
   },
   {
@@ -318,7 +318,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Circuit breaker state transitions under partial outage",
       "Designing an API Gateway rate limiter",
     ],
-    color: "bg-teal-500/15 text-teal-300 border-teal-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#14b8a6",
   },
 
@@ -343,7 +343,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Analyze EXPLAIN plan output to identify missing index",
       "HAVING vs WHERE filter execution order",
     ],
-    color: "bg-violet-500/15 text-violet-300 border-violet-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#8b5cf6",
   },
   {
@@ -366,7 +366,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Normalize an unnormalized schema table by table",
       "Deadlock resolution in concurrent updates",
     ],
-    color: "bg-purple-500/15 text-purple-300 border-purple-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#a855f7",
   },
 
@@ -393,7 +393,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Design sliding window algorithm with edge-case handling",
       "DP recurrence relation and base cases breakdown",
     ],
-    color: "bg-indigo-500/15 text-indigo-300 border-indigo-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#818cf8",
   },
   {
@@ -417,7 +417,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Page fault calculation given reference string and frame count",
       "Thrashing cause and working set model resolution",
     ],
-    color: "bg-blue-500/15 text-blue-300 border-blue-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#60a5fa",
   },
   {
@@ -441,7 +441,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "TCP vs UDP decision for gaming vs financial data",
       "TLS handshake encryption key exchange explanation",
     ],
-    color: "bg-cyan-500/15 text-cyan-300 border-cyan-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#22d3ee",
   },
   {
@@ -465,7 +465,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Cache invalidation and thundering herd problem",
       "Designing for 100k requests/second",
     ],
-    color: "bg-rose-500/15 text-rose-300 border-rose-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#f43f5e",
   },
 
@@ -489,7 +489,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Optimizing Docker image layers and size",
       "CI/CD deployment rollback strategy",
     ],
-    color: "bg-teal-500/15 text-teal-300 border-teal-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#0d9488",
   },
 
@@ -515,7 +515,7 @@ export const TOPIC_REGISTRY: TopicDefinition[] = [
       "Where should JWTs be stored in the browser and why?",
       "How does CSRF protection work with tokens and SameSite cookies?",
     ],
-    color: "bg-red-500/15 text-red-300 border-red-500/25",
+    color: "bg-[#EFECE6] text-[#4A473F] border-[#E5E0D8]",
     accent: "#ef4444",
   },
 ];

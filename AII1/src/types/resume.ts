@@ -3,6 +3,12 @@
 // These types mirror the interfaces in server/routes/resume.ts.
 // Keeping them here avoids importing server code into the frontend bundle.
 
+export interface ResumeCustomContactField {
+  id: string;
+  label: string;
+  value: string;
+}
+
 export interface ResumeContactInfo {
   fullName: string;
   email: string;
@@ -10,6 +16,7 @@ export interface ResumeContactInfo {
   location: string;
   linkedin: string;
   portfolio: string;
+  customFields?: ResumeCustomContactField[];
 }
 
 export interface ResumeExperienceItem {
@@ -47,6 +54,14 @@ export interface ResumeCertificationItem {
   date: string;
 }
 
+export interface ResumeCustomSection {
+  id: string;
+  title: string;
+  items: string[];
+}
+
+export type ResumeSectionOrder = "experienced" | "academic";
+
 export interface ResumeFormData {
   contactInfo: ResumeContactInfo;
   summary: string;
@@ -55,6 +70,8 @@ export interface ResumeFormData {
   skills: string[];
   projects: ResumeProjectItem[];
   certifications: ResumeCertificationItem[];
+  customSections?: ResumeCustomSection[];
+  sectionOrder?: ResumeSectionOrder;
 }
 
 export interface AtsAuditCheck {

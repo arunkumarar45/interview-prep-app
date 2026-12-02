@@ -15,6 +15,7 @@ import { supabaseAdmin } from "../lib/supabase";
 import { getProviderForUser, callWithUsageTracking } from "../lib/ai/AIProviderRouter";
 import type { QuestionBlueprint } from "../lib/questionBlueprint";
 import { updateCompetencyScore } from "../lib/masteryEngine";
+import { countFillerWords } from "../lib/textUtils";
 
 export interface StarStructure {
   situation: boolean;
@@ -131,23 +132,7 @@ function safeBoolean(v: unknown): boolean {
   return v === true || v === "true";
 }
 
-// ─── Filler word counter (deterministic — no AI needed) ──────────────────────
-
-const FILLER_PATTERNS = [
-  "um", "uh", "like", "basically", "you know", "sort of", "kind of",
-  "right", "literally", "honestly", "actually", "just", "so", "well",
-];
-
-function countFillerWords(text: string): Array<{ word: string; count: number }> {
-  const lower = text.toLowerCase();
-  return FILLER_PATTERNS
-    .map((word) => {
-      const regex = new RegExp(`\\b${word}\\b`, "g");
-      const matches = lower.match(regex);
-      return { word, count: matches?.length ?? 0 };
-    })
-    .filter((r) => r.count > 0);
-}
+// Deterministic filler word counter lives in ../lib/textUtils
 
 // ─── Main evaluator ───────────────────────────────────────────────────────────
 

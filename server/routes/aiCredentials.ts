@@ -53,8 +53,17 @@ export function classifyGeminiError(err: unknown): { status: GeminiValidationSta
   if (msg.includes("permission_denied") || msg.includes("blocked") || msg.includes("forbidden") || msg.includes("403")) {
     return { status: "BLOCKED", message: "API key does not have permission to access Gemini models or is blocked." };
   }
-  if (msg.includes("enotfound") || msg.includes("etimedout") || msg.includes("fetch failed") || msg.includes("network")) {
-    return { status: "NETWORK_ERROR", message: "Network connection to Google Gemini API failed. Please try again." };
+  if (
+    msg.includes("enotfound") ||
+    msg.includes("etimedout") ||
+    msg.includes("timed out") ||
+    msg.includes("timeout") ||
+    msg.includes("econnrefused") ||
+    msg.includes("econnreset") ||
+    msg.includes("fetch failed") ||
+    msg.includes("network")
+  ) {
+    return { status: "NETWORK_ERROR", message: "Network connection or request timeout reaching Google Gemini API. Please try again." };
   }
   return { status: "INVALID", message: "Unable to verify Gemini API key. Ensure the key is active in Google AI Studio." };
 }

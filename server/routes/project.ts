@@ -36,6 +36,12 @@ interface ProjectAnalysis {
   interviewQuestions: string[];        // legacy — kept for backward compat
   questionsWithEvidence: QuestionWithEvidence[];  // new: evidence-backed questions
   knowledgeModel: ProjectKnowledgeModel;
+  fileStructure: string[];             // deterministic sorted repo files analyzed
+  importantFiles: Array<{ file: string; role: string }>;
+  mainDataFlow: string[];
+  securityObservations: string[];
+  potentialIssues: string[];
+  contributionQuestions: string[];
 }
 
 export interface QuestionWithEvidence {
@@ -120,8 +126,8 @@ ${fileSection}
 
 Analyze the project code above and return a JSON object with this EXACT shape:
 {
-  "summary": string,         // 2-3 sentence description of what the project does
-  "stack": string[],         // detected technologies/frameworks
+  "summary": string,         // 2-3 sentence description of what the project does grounded in actual files
+  "stack": string[],         // detected technologies/frameworks actually visible in package/config/imports
   "pitch": string,           // 2-minute spoken pitch (4 paragraphs: intro, tech, achievement, impact)
   "interviewQuestions": string[], // 8 interview questions (legacy — still required)
   "knowledgeModel": {
@@ -134,6 +140,13 @@ Analyze the project code above and return a JSON object with this EXACT shape:
     "apiEndpoints": string[],
     "databaseTables": string[]
   },
+  "importantFiles": [        // 4-8 core entrypoints, routes, schemas, or config files visible above
+    { "file": string, "role": string }
+  ],
+  "mainDataFlow": string[],  // 3-5 ordered steps describing request/data flow visible in the code
+  "securityObservations": string[], // 2-4 factual security strengths or risks seen in the code (auth, validation, secrets, uploads)
+  "potentialIssues": string[],      // 2-4 concrete architectural/error-handling/testing gaps visible in the code
+  "contributionQuestions": string[],// 3 questions specifically asking about the candidate's personal engineering decisions & trade-offs
   "questionsWithEvidence": [  // 8 evidence-backed interview questions
     {
       "question": string,       // specific question about THIS project (not generic)
@@ -150,8 +163,8 @@ Analyze the project code above and return a JSON object with this EXACT shape:
   ]
 }
 
-Rules for questionsWithEvidence:
-- Each question MUST reference something specific and verifiable from the actual code above
+Rules for grounding & questionsWithEvidence:
+- Every observation, file name, stack item, endpoint, table, and question MUST reference what is explicitly visible in the files above
 - snippet MUST be an exact verbatim excerpt from the file content (not paraphrased)
 - file MUST be one of the filenames listed in the DATA block above
 - Do NOT invent technologies, libraries, or patterns not visible in the files
@@ -163,7 +176,19 @@ Rules for questionsWithEvidence:
 
 router.post(
   "/analyze",
-  upload.single("zip"),
+  (req: Request, res: Response, next) => {
+    upload.single("zip")(req, res, (err: unknown) => {
+      if (err) {
+        const msg =
+          (err as { code?: string; message?: string }).code === "LIMIT_FILE_SIZE"
+            ? "ZIP archive exceeds the 20 MB upload limit. Exclude build artifacts or node_modules and retry."
+            : (err as Error).message || "Invalid ZIP archive upload.";
+        res.status(400).json({ error: msg });
+        return;
+      }
+      next();
+    });
+  },
   async (req: Request, res: Response): Promise<void> => {
     const { githubUrl } = req.body as { githubUrl?: string };
 
@@ -172,6 +197,8 @@ router.post(
         file: req.file,
         githubUrl,
       });
+
+      const analyzedFiles = Object.keys(extracted.files).sort();
 
       // Get AI provider for this user (platform or BYOK)
       const { provider, isByok } = await getProviderForUser(req.userId);
@@ -182,6 +209,11 @@ router.post(
         pitch?: unknown;
         interviewQuestions?: unknown;
         knowledgeModel?: unknown;
+        importantFiles?: unknown;
+        mainDataFlow?: unknown;
+        securityObservations?: unknown;
+        potentialIssues?: unknown;
+        contributionQuestions?: unknown;
         questionsWithEvidence?: unknown;
       }>(
         req.userId,
@@ -259,15 +291,44 @@ router.post(
             databaseTables: [],
           };
 
+      const importantFiles = Array.isArray(rawAnalysis.importantFiles)
+        ? (rawAnalysis.importantFiles as Array<{ file?: unknown; role?: unknown }>)
+            .filter((f): f is { file: string; role?: unknown } => {
+              if (typeof f?.file !== "string") return false;
+              const fileName = f.file;
+              return analyzedFiles.some(
+                (af) => af === fileName || af.endsWith(`/${fileName}`) || fileName.endsWith(`/${af}`)
+              );
+            })
+            .map((f) => ({
+              file: f.file,
+              role: typeof f.role === "string" ? f.role : "Project module",
+            }))
+        : [];
+
+      const safeStrList = (val: unknown, limit = 6): string[] =>
+        Array.isArray(val)
+          ? (val.filter((x) => typeof x === "string" && x.trim()) as string[]).slice(0, limit)
+          : [];
+
       res.json({
+        sourceLabel: extracted.sourceLabel,
+        repoName: extracted.repoName || extracted.sourceLabel,
         summary: rawAnalysis.summary,
         stack: rawAnalysis.stack,
         pitch: rawAnalysis.pitch,
         interviewQuestions: legacyQuestions.slice(0, 8),
         questionsWithEvidence: verifiedQuestions,
         knowledgeModel,
+        fileStructure: analyzedFiles.slice(0, 120),
+        importantFiles,
+        mainDataFlow: safeStrList(rawAnalysis.mainDataFlow),
+        securityObservations: safeStrList(rawAnalysis.securityObservations),
+        potentialIssues: safeStrList(rawAnalysis.potentialIssues),
+        contributionQuestions: safeStrList(rawAnalysis.contributionQuestions, 4),
         _meta: {
           isTruncated: extracted.isTruncated ?? false,
+          analyzedFileCount: analyzedFiles.length,
           verifiedQuestions: verifiedQuestions.length,
           droppedQuestions: rawQuestions.length - verifiedQuestions.length,
           truncationWarning: extracted.isTruncated
@@ -294,6 +355,11 @@ interface RawProjectAnalysis {
   interviewQuestions: unknown[];
   questionsWithEvidence?: unknown;
   knowledgeModel?: unknown;
+  importantFiles?: unknown;
+  mainDataFlow?: unknown;
+  securityObservations?: unknown;
+  potentialIssues?: unknown;
+  contributionQuestions?: unknown;
 }
 
 function validateBaseAnalysis(a: unknown): a is RawProjectAnalysis {

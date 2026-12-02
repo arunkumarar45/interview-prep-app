@@ -1,13 +1,11 @@
 // AII1/src/app/components/onboarding/OnboardingModal.tsx
 // First-time user onboarding wizard:
-// Welcome → choose target role → choose technologies → connect Gemini → start practicing
+// Welcome -> target role & career level -> focus technologies -> BYOK Gemini connection -> launch
 
-import { useState } from "react";
-import {
-  Brain, Check, ArrowRight, Key, Sparkles, X,
-  Layers, Code2, Cpu, Database, Cloud
-} from "lucide-react";
+import { useState, useEffect } from "react";
+import { Check, ArrowRight, Key, X, Layers, Code2, Cpu, Database, Cloud } from "lucide-react";
 import { supabase } from "../../../lib/supabase";
+import { BrandLogo } from "../brand/BrandLogo";
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -17,23 +15,40 @@ interface OnboardingModalProps {
 }
 
 const ROLES = [
-  { id: "frontend", label: "Frontend Engineer", icon: Code2, desc: "React, Vue, TypeScript, CSS, Web APIs" },
-  { id: "backend", label: "Backend Engineer", icon: Database, desc: "Node.js, Python, Java, Go, Databases, System Design" },
-  { id: "fullstack", label: "Full-Stack Engineer", icon: Layers, desc: "End-to-end web apps, APIs, State, DB" },
-  { id: "devops", label: "DevOps & Cloud", icon: Cloud, desc: "Docker, Kubernetes, CI/CD, AWS, Linux" },
-  { id: "ml", label: "AI & Data Engineer", icon: Cpu, desc: "Python, Data Pipelines, ML Models, SQL" },
+  { id: "frontend", label: "Frontend Engineer", icon: Code2, desc: "React, Next.js, TypeScript, CSS & Web APIs" },
+  { id: "backend", label: "Backend Engineer", icon: Database, desc: "Node.js, Python, Java, Go, Databases & System Design" },
+  { id: "fullstack", label: "Full-Stack Engineer", icon: Layers, desc: "End-to-end web architecture, APIs & databases" },
+  { id: "devops", label: "DevOps & Cloud", icon: Cloud, desc: "Docker, Kubernetes, CI/CD, Linux & cloud infrastructure" },
+  { id: "ml", label: "Data & Systems", icon: Cpu, desc: "Python, SQL optimization, pipelines & distributed storage" },
+];
+
+const CAREER_LEVELS = [
+  { id: "student", label: "Student / Intern" },
+  { id: "new_grad", label: "New Grad / Entry-Level" },
+  { id: "mid", label: "Mid-Level (2–5 yrs)" },
+  { id: "senior", label: "Senior (5+ yrs)" },
 ];
 
 const TECH_OPTIONS = [
   "React", "TypeScript", "Node.js", "Python", "Java",
-  "SQL & PostgreSQL", "Docker", "System Design", "Go",
-  "Data Structures & Algorithms", "REST APIs", "AWS"
+  "SQL & Query Optimization", "Docker", "System Design", "Spring Boot",
+  "DSA (Data Structures & Algorithms)", "DBMS & Database Design", "Operating Systems",
 ];
 
 export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }: OnboardingModalProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedRole, setSelectedRole] = useState<string>("fullstack");
+  const [careerLevel, setCareerLevel] = useState<string>("new_grad");
   const [selectedTechs, setSelectedTechs] = useState<string[]>(["React", "TypeScript", "Node.js"]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -45,10 +60,10 @@ export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }:
 
   const handleFinish = async () => {
     try {
-      localStorage.setItem("interviewprep_onboarding_completed", "true");
       await supabase.auth.updateUser({
         data: {
           target_role: selectedRole,
+          career_level: careerLevel,
           target_technologies: selectedTechs,
         },
       });
@@ -59,82 +74,107 @@ export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }:
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="relative w-full max-w-xl bg-[#0a1226] border border-white/12 rounded-3xl p-8 shadow-2xl overflow-hidden animate-scale-up text-white">
-        {/* Glow */}
-        <div className="absolute -top-24 -left-24 w-60 h-60 bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-60 h-60 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Close Button */}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="onboarding-title"
+      className="fixed inset-0 z-50 bg-[#24231F]/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+    >
+      <div className="relative w-full max-w-xl bg-white border border-[#E5E0D8] rounded-xl p-6 sm:p-8 shadow-xl text-[#24231F] max-h-[90vh] overflow-y-auto">
         <button
           onClick={handleFinish}
-          className="absolute top-5 right-5 text-white/40 hover:text-white p-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 text-[#66635B] hover:text-[#24231F] p-2 rounded-lg hover:bg-[#EFECE6] transition-colors cursor-pointer"
+          aria-label="Skip setup"
         >
           <X size={18} />
         </button>
 
-        {/* Progress indicator */}
-        <div className="flex items-center gap-2 mb-6">
-          {[1, 2, 3, 4].map((s) => (
-            <div
-              key={s}
-              className={`h-1.5 flex-1 rounded-full transition-all ${
-                s <= step ? "bg-blue-500" : "bg-white/10"
-              }`}
-            />
-          ))}
+        {/* Step Bar */}
+        <div className="flex items-center justify-between mb-6 pr-8">
+          <BrandLogo variant="full" theme="light" size="sm" />
+          <div className="flex items-center gap-1.5 w-32">
+            {[1, 2, 3, 4].map((s) => (
+              <div
+                key={s}
+                className={`h-1.5 flex-1 rounded-full transition-colors ${
+                  s <= step ? "bg-[#D96B42]" : "bg-[#EFECE6]"
+                }`}
+              />
+            ))}
+          </div>
         </div>
 
-        {/* STEP 1: WELCOME & TARGET ROLE */}
+        {/* STEP 1: ROLE & LEVEL */}
         {step === 1 && (
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-blue-400">
-                <Brain size={24} />
-              </div>
-              <div>
-                <h2 className="text-xl font-bold font-['Plus_Jakarta_Sans']">Welcome to InterviewPrep AI</h2>
-                <p className="text-xs text-white/50">Step 1 of 4: Select your primary target career path</p>
-              </div>
+          <div className="space-y-5">
+            <div>
+              <p className="text-[11px] font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+                Step 1 of 4
+              </p>
+              <h2 id="onboarding-title" className="text-xl font-bold text-[#24231F] mt-1">
+                Personalize your interview workspace
+              </h2>
+              <p className="text-sm text-[#66635B] mt-1">
+                Choose your target role and experience level to tailor defaults and recommended topics.
+              </p>
             </div>
 
-            <p className="text-sm text-white/70">
-              Personalize your question blueprints, technical interviews, and difficulty progression.
-            </p>
-
-            <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {ROLES.map((r) => {
                 const Icon = r.icon;
                 const isSelected = selectedRole === r.id;
                 return (
-                  <div
+                  <button
                     key={r.id}
+                    type="button"
                     onClick={() => setSelectedRole(r.id)}
-                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 ${
+                    className={`w-full p-3.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-3.5 ${
                       isSelected
-                        ? "bg-blue-600/15 border-blue-500/50 text-white"
-                        : "bg-white/3 border-white/6 hover:bg-white/6 text-white/70"
+                        ? "bg-[#FDF3EF] border-[#D96B42] text-[#24231F]"
+                        : "bg-white border-[#E5E0D8] hover:border-[#C0BAAF]"
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isSelected ? "bg-blue-500 text-white" : "bg-white/6 text-white/60"}`}>
-                      <Icon size={18} />
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                      isSelected ? "bg-[#D96B42] text-white" : "bg-[#EFECE6] text-[#66635B]"
+                    }`}>
+                      <Icon size={17} />
                     </div>
-                    <div className="flex-1">
-                      <div className="text-sm font-semibold text-white">{r.label}</div>
-                      <div className="text-xs text-white/40">{r.desc}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-[#24231F]">{r.label}</div>
+                      <div className="text-xs text-[#66635B] truncate">{r.desc}</div>
                     </div>
-                    {isSelected && <Check size={16} className="text-blue-400 shrink-0" />}
-                  </div>
+                    {isSelected && <Check size={16} className="text-[#D96B42] shrink-0" />}
+                  </button>
                 );
               })}
             </div>
 
-            <div className="flex justify-end pt-2">
+            <div>
+              <p className="text-xs font-semibold text-[#4A473F] mb-2">Experience level</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {CAREER_LEVELS.map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    onClick={() => setCareerLevel(lvl.id)}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                      careerLevel === lvl.id
+                        ? "bg-[#24231F] text-[#F4F1EA] border-[#24231F]"
+                        : "bg-white text-[#4A473F] border-[#E5E0D8] hover:border-[#C0BAAF]"
+                    }`}
+                  >
+                    {lvl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-3 border-t border-[#E5E0D8]">
               <button
                 onClick={() => setStep(2)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#D96B42] hover:bg-[#C2572F] text-white text-sm font-semibold cursor-pointer transition-colors"
               >
-                Next: Select Technologies <ArrowRight size={14} />
+                Next: Focus Areas <ArrowRight size={14} />
               </button>
             </div>
           </div>
@@ -142,15 +182,16 @@ export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }:
 
         {/* STEP 2: TECHNOLOGIES */}
         {step === 2 && (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <div>
-              <h2 className="text-xl font-bold font-['Plus_Jakarta_Sans']">Select Key Technologies</h2>
-              <p className="text-xs text-white/50 mt-1">Step 2 of 4: What skills are you actively practicing?</p>
+              <p className="text-[11px] font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+                Step 2 of 4
+              </p>
+              <h2 className="text-xl font-bold text-[#24231F] mt-1">Select Core Topics</h2>
+              <p className="text-sm text-[#66635B] mt-1">
+                Pick the subjects you are actively preparing for right now.
+              </p>
             </div>
-
-            <p className="text-xs text-white/60">
-              Choose the topics you want emphasized in mock questions and project analysis:
-            </p>
 
             <div className="flex flex-wrap gap-2">
               {TECH_OPTIONS.map((tech) => {
@@ -158,11 +199,12 @@ export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }:
                 return (
                   <button
                     key={tech}
+                    type="button"
                     onClick={() => toggleTech(tech)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center gap-1.5 ${
                       isSelected
-                        ? "bg-blue-600 text-white border-blue-500 shadow-md shadow-blue-600/20"
-                        : "bg-white/4 text-white/60 border-white/8 hover:border-white/20 hover:text-white"
+                        ? "bg-[#FDF3EF] text-[#B84E28] border-[#D96B42]"
+                        : "bg-[#FAF8F5] text-[#4A473F] border-[#E5E0D8] hover:border-[#C0BAAF]"
                     }`}
                   >
                     {isSelected && <Check size={12} />}
@@ -172,153 +214,132 @@ export function OnboardingModal({ isOpen, onClose, onNavigate, onOpenSettings }:
               })}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-white/8">
+            <div className="flex items-center justify-between pt-4 border-t border-[#E5E0D8]">
               <button
                 onClick={() => setStep(1)}
-                className="text-xs text-white/50 hover:text-white cursor-pointer"
+                className="text-sm text-[#66635B] hover:text-[#24231F] cursor-pointer font-medium"
               >
-                Back
+                ← Back
               </button>
               <button
                 onClick={() => setStep(3)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#D96B42] hover:bg-[#C2572F] text-white text-sm font-semibold cursor-pointer transition-colors"
               >
-                Next: AI Provider Setup <ArrowRight size={14} />
+                Next: API Key Setup <ArrowRight size={14} />
               </button>
             </div>
           </div>
         )}
 
-        {/* STEP 3: CONNECT GEMINI */}
+        {/* STEP 3: STRICT BYOK GEMINI CONNECTION */}
         {step === 3 && (
-          <div className="space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-                <Key size={20} />
+          <div className="space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-[#FDF3EF] border border-[#F3CFC0] flex items-center justify-center text-[#D96B42] shrink-0">
+                <Key size={18} />
               </div>
               <div>
-                <h2 className="text-xl font-bold font-['Plus_Jakarta_Sans']">Connect Google Gemini (Optional)</h2>
-                <p className="text-xs text-white/50">Step 3 of 4: Unlock higher AI generation limits</p>
+                <p className="text-[11px] font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
+                  Step 3 of 4
+                </p>
+                <h2 className="text-xl font-bold text-[#24231F] mt-0.5">
+                  Connect Your Google Gemini API Key
+                </h2>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white/4 border border-white/8 space-y-3 text-xs">
-              <p className="text-white/80 leading-relaxed">
-                InterviewPrep AI provides a shared platform key, but connecting your own free <strong>Google AI Studio API key</strong> guarantees maximum quota, fast response times, and uninterrupted simulations.
+            <div className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5E0D8] space-y-3 text-sm text-[#4A473F]">
+              <p className="leading-relaxed">
+                InterviewPrep uses a strict <strong>Bring-Your-Own-Key (BYOK)</strong> architecture. We do not use shared owner keys. All AI quizzes, mock interviews, project analyses, and resume suggestions require your own Gemini API key.
               </p>
-              <ul className="space-y-1.5 text-white/60">
+              <ul className="space-y-1.5 text-xs text-[#66635B]">
                 <li className="flex items-center gap-2">
-                  <Check size={13} className="text-emerald-400 shrink-0" />
-                  Free through Google AI Studio (personal projects)
+                  <Check size={13} className="text-[#1E6B43] shrink-0" />
+                  Free personal keys are available from Google AI Studio
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={13} className="text-emerald-400 shrink-0" />
-                  Encrypted at rest with AES-256-GCM
+                  <Check size={13} className="text-[#1E6B43] shrink-0" />
+                  Encrypted server-side with AES-256-GCM before storage
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={13} className="text-emerald-400 shrink-0" />
-                  Can be added, replaced, or removed anytime
+                  <Check size={13} className="text-[#1E6B43] shrink-0" />
+                  Consumes only your own quota; never pooled or shared
                 </li>
               </ul>
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-white/8">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#E5E0D8]">
               <button
                 onClick={() => setStep(2)}
-                className="text-xs text-white/50 hover:text-white cursor-pointer"
+                className="text-sm text-[#66635B] hover:text-[#24231F] cursor-pointer font-medium"
               >
-                Back
+                ← Back
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   onClick={() => setStep(4)}
-                  className="px-4 py-2.5 rounded-xl text-xs text-white/60 hover:text-white cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-sm text-[#66635B] hover:text-[#24231F] hover:bg-[#EFECE6] cursor-pointer font-medium"
                 >
-                  Skip for Now
+                  Configure Later
                 </button>
                 <button
                   onClick={() => {
                     handleFinish();
                     onOpenSettings();
                   }}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold cursor-pointer shadow-md shadow-blue-500/20"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#D96B42] hover:bg-[#C2572F] text-white text-sm font-semibold cursor-pointer transition-colors"
                 >
-                  Configure Key Now <ArrowRight size={14} />
+                  Connect Key Now <ArrowRight size={14} />
                 </button>
               </div>
             </div>
           </div>
         )}
 
-        {/* STEP 4: ALL SET */}
+        {/* STEP 4: READY TO START */}
         {step === 4 && (
-          <div className="space-y-6 text-center py-4">
-            <div className="w-16 h-16 rounded-3xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mx-auto">
-              <Sparkles size={28} />
-            </div>
-
+          <div className="space-y-5 py-2">
             <div>
-              <h2 className="text-2xl font-bold font-['Plus_Jakarta_Sans'] text-white">You're All Set!</h2>
-              <p className="text-xs text-white/60 mt-1 max-w-sm mx-auto">
-                Your profile is configured. Choose what you would like to tackle first:
+              <p className="text-[11px] font-['JetBrains_Mono'] uppercase tracking-wider text-[#1E6B43] font-semibold">
+                Setup Complete
+              </p>
+              <h2 className="text-2xl font-bold text-[#24231F] mt-1">Your workspace is ready</h2>
+              <p className="text-sm text-[#66635B] mt-1">
+                Start from any module below, or open your workspace dashboard.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-left">
-              <button
-                onClick={() => {
-                  handleFinish();
-                  onNavigate("quiz-select");
-                }}
-                className="p-3.5 rounded-2xl bg-white/4 hover:bg-white/8 border border-white/8 transition-all cursor-pointer"
-              >
-                <div className="text-sm font-bold text-white mb-0.5">Practice Quiz</div>
-                <div className="text-xs text-white/40">Test knowledge in 10-question MCQ sprints</div>
-              </button>
-
-              <button
-                onClick={() => {
-                  handleFinish();
-                  onNavigate("interview-setup");
-                }}
-                className="p-3.5 rounded-2xl bg-white/4 hover:bg-white/8 border border-white/8 transition-all cursor-pointer"
-              >
-                <div className="text-sm font-bold text-white mb-0.5">Mock Interview</div>
-                <div className="text-xs text-white/40">Conversational AI interview with voice input</div>
-              </button>
-
-              <button
-                onClick={() => {
-                  handleFinish();
-                  onNavigate("project-upload");
-                }}
-                className="p-3.5 rounded-2xl bg-white/4 hover:bg-white/8 border border-white/8 transition-all cursor-pointer"
-              >
-                <div className="text-sm font-bold text-white mb-0.5">Project Defense</div>
-                <div className="text-xs text-white/40">Analyze GitHub or ZIP repo code</div>
-              </button>
-
-              <button
-                onClick={() => {
-                  handleFinish();
-                  onNavigate("resume-home");
-                }}
-                className="p-3.5 rounded-2xl bg-white/4 hover:bg-white/8 border border-white/8 transition-all cursor-pointer"
-              >
-                <div className="text-sm font-bold text-white mb-0.5">Resume &amp; ATS</div>
-                <div className="text-xs text-white/40">Create an ATS-safe technical resume</div>
-              </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+              {[
+                { label: "Take a Topic Quiz", desc: "Practice MCQs or upload PDF notes", s: "quiz-select" },
+                { label: "Start Mock Interview", desc: "Voice or text Q&A with detailed feedback", s: "interview-setup" },
+                { label: "Analyze a Project", desc: "Upload a ZIP or link a public GitHub repo", s: "project-upload" },
+                { label: "Resume Studio", desc: "Draft or polish an ATS-friendly resume", s: "resume-home" },
+              ].map((item) => (
+                <button
+                  key={item.s}
+                  onClick={() => {
+                    handleFinish();
+                    onNavigate(item.s);
+                  }}
+                  className="p-4 rounded-lg bg-[#FAF8F5] hover:bg-[#EFECE6] border border-[#E5E0D8] transition-colors cursor-pointer text-left"
+                >
+                  <div className="text-sm font-bold text-[#24231F] mb-0.5">{item.label}</div>
+                  <div className="text-xs text-[#66635B]">{item.desc}</div>
+                </button>
+              ))}
             </div>
 
-            <button
-              onClick={handleFinish}
-              className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs transition-all cursor-pointer shadow-lg shadow-blue-500/25"
-            >
-              Go to Dashboard
-            </button>
+            <div className="pt-2">
+              <button
+                onClick={handleFinish}
+                className="w-full py-2.5 rounded-lg bg-[#24231F] hover:bg-[#3A3832] text-[#F4F1EA] font-semibold text-sm transition-colors cursor-pointer"
+              >
+                Open Dashboard
+              </button>
+            </div>
           </div>
         )}
-
       </div>
     </div>
   );

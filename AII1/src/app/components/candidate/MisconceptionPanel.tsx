@@ -1,37 +1,27 @@
 // src/app/components/candidate/MisconceptionPanel.tsx
-// Profile screen panel that lists unresolved misconceptions and allows
-// the user to mark them as understood.
-//
-// Flow:
-//   User clicks "Mark as Understood"
-//     → POST /api/interview/misconception/:id/resolve (authenticated backend)
-//     → ownership verification + resolveMisconception()
-//     → optimistically removes item from list
-//     → shows success state
-//     → calls onResolved() so parent can refresh the full data
-//
-// Security:
-//   - Resolution goes through the backend, never directly to Supabase
-//   - Backend verifies ownership before resolving
+// User-friendly "Misconceptions to Review" panel showing what was missed,
+// the accurate explanation, date, review state, and a quick Practice action.
 
 import { useState, useCallback } from "react";
+import { Check, Loader2, ArrowRight, CheckCircle2 } from "lucide-react";
 import { apiFetch } from "../../../lib/api";
 import type { Misconception } from "./useCandidateIntelligence";
+import { Tag, InlineAlert, EmptyState } from "../design/Primitives";
 
 const DOMAIN_LABEL: Record<string, string> = {
   technical: "Technical",
-  hr: "HR",
-  project: "Project",
+  hr: "Behavioral",
+  project: "Project Defense",
+  resume: "Resume",
 };
-
-// ─── Single misconception card ────────────────────────────────────────────────
 
 interface MisconceptionCardProps {
   mc: Misconception;
   onResolved: (id: string) => void;
+  onPracticeTopic?: (topic: string) => void;
 }
 
-function MisconceptionCard({ mc, onResolved }: MisconceptionCardProps) {
+function MisconceptionCard({ mc, onResolved, onPracticeTopic }: MisconceptionCardProps) {
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -46,14 +36,12 @@ function MisconceptionCard({ mc, onResolved }: MisconceptionCardProps) {
         { method: "POST" }
       );
       setStatus("success");
-      // Notify parent after a short delay so user sees the success state
-      setTimeout(() => onResolved(mc.id), 800);
+      setTimeout(() => onResolved(mc.id), 700);
     } catch (err) {
-      const msg = (err as Error).message ?? "Failed to resolve. Please try again.";
-      // Handle specific cases gracefully
+      const msg = (err as Error).message ?? "Failed to mark as reviewed. Please try again.";
       if (msg.includes("already resolved")) {
         setStatus("success");
-        setTimeout(() => onResolved(mc.id), 500);
+        setTimeout(() => onResolved(mc.id), 400);
       } else {
         setStatus("error");
         setErrorMsg(msg);
@@ -70,101 +58,87 @@ function MisconceptionCard({ mc, onResolved }: MisconceptionCardProps) {
   return (
     <div
       id={`misconception-card-${mc.id}`}
-      className={`p-5 rounded-2xl border transition-all ${
+      className={`p-5 rounded-xl border transition-colors ${
         status === "success"
-          ? "border-emerald-500/20 bg-emerald-500/5"
-          : "border-white/8 bg-white/3"
+          ? "border-[#C5DEC9] bg-[#EEF6F1]"
+          : "border-[#E5E0D8] bg-[#FAF8F5]"
       }`}
     >
-      {/* Header row */}
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div className="flex flex-wrap gap-2">
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 uppercase tracking-wider">
-            {DOMAIN_LABEL[mc.domain] ?? mc.domain}
-          </span>
-          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/5 text-white/50 border border-white/8">
-            {mc.competency}
-          </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-3 border-b border-[#E5E0D8]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Tag variant="accent">{DOMAIN_LABEL[mc.domain] ?? mc.domain}</Tag>
+          <Tag variant="neutral">{mc.competency}</Tag>
         </div>
-        <span className="text-xs text-white/30 shrink-0">{detectedDate}</span>
+        <span className="text-xs font-['JetBrains_Mono'] text-[#66635B]">{detectedDate}</span>
       </div>
 
-      {/* Incorrect belief */}
-      <div className="mb-2">
-        <p className="text-[11px] text-white/40 uppercase tracking-wider mb-1">Incorrect belief</p>
-        <p className="text-sm text-red-300/80 leading-relaxed">{mc.incorrect_belief}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="p-3.5 rounded-lg bg-[#FCEEEE]/60 border border-[#F0C6C4]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8E1C16] mb-1">
+            What needed clarification
+          </p>
+          <p className="text-sm text-[#24231F] leading-relaxed">{mc.incorrect_belief}</p>
+        </div>
+
+        <div className="p-3.5 rounded-lg bg-[#EEF6F1]/70 border border-[#C5DEC9]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#185636] mb-1">
+            Accurate explanation
+          </p>
+          <p className="text-sm text-[#24231F] leading-relaxed">{mc.correction}</p>
+        </div>
       </div>
 
-      {/* Correction */}
-      <div className="mb-4">
-        <p className="text-[11px] text-white/40 uppercase tracking-wider mb-1">Correction</p>
-        <p className="text-sm text-[#2dd4bf]/80 leading-relaxed">{mc.correction}</p>
-      </div>
-
-      {/* Error banner */}
       {status === "error" && errorMsg && (
-        <div className="mb-3 flex items-center gap-2 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2 text-xs text-red-300">
-          <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          {errorMsg}
+        <div className="mb-3">
+          <InlineAlert type="error" message={errorMsg} />
         </div>
       )}
 
-      {/* Action button */}
-      <button
-        id={`resolve-misconception-${mc.id}`}
-        onClick={handleResolve}
-        disabled={status === "loading" || status === "success"}
-        className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center gap-2 ${
-          status === "success"
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 cursor-default"
-            : status === "loading"
-            ? "border-white/8 bg-white/3 text-white/30 cursor-wait"
-            : "border-white/12 bg-white/5 text-white/70 hover:bg-white/8 hover:text-white hover:border-white/20"
-        }`}
-      >
-        {status === "success" ? (
-          <>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-            Marked as understood
-          </>
-        ) : status === "loading" ? (
-          <>
-            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            Resolving...
-          </>
-        ) : (
-          "Mark as Understood"
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        <button
+          id={`resolve-misconception-${mc.id}`}
+          onClick={handleResolve}
+          disabled={status === "loading" || status === "success"}
+          className={`flex-1 py-2 px-4 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-2 ${
+            status === "success"
+              ? "border-[#C5DEC9] bg-[#EEF6F1] text-[#1E6B43] cursor-default"
+              : "border-[#D8D2C8] bg-white text-[#24231F] hover:border-[#24231F]"
+          }`}
+        >
+          {status === "success" ? (
+            <>
+              <Check className="w-3.5 h-3.5" /> Marked as Reviewed
+            </>
+          ) : status === "loading" ? (
+            <>
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+            </>
+          ) : (
+            <>
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#1E6B43]" /> Mark as Reviewed
+            </>
+          )}
+        </button>
+
+        {onPracticeTopic && (
+          <button
+            onClick={() => onPracticeTopic(mc.competency)}
+            className="py-2 px-4 rounded-lg text-xs font-semibold bg-[#D96B42] hover:bg-[#C2572F] text-white transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            Practice this concept <ArrowRight className="w-3.5 h-3.5" />
+          </button>
         )}
-      </button>
+      </div>
     </div>
   );
 }
-
-// ─── Panel skeleton ───────────────────────────────────────────────────────────
-
-function Skeleton() {
-  return (
-    <div className="space-y-3 animate-pulse">
-      {[1, 2].map((i) => (
-        <div key={i} className="h-40 rounded-2xl bg-white/5" />
-      ))}
-    </div>
-  );
-}
-
-// ─── Main panel ───────────────────────────────────────────────────────────────
 
 interface MisconceptionPanelProps {
   misconceptions: Misconception[];
   loading: boolean;
   error: string | null;
   onResolved: (id: string) => void;
+  onPracticeTopic?: (topic: string) => void;
 }
 
 export function MisconceptionPanel({
@@ -172,66 +146,64 @@ export function MisconceptionPanel({
   loading,
   error,
   onResolved,
+  onPracticeTopic,
 }: MisconceptionPanelProps) {
-  // Track IDs optimistically removed from the list after resolution
   const [resolvedIds, setResolvedIds] = useState<Set<string>>(new Set());
 
-  const handleResolved = useCallback((id: string) => {
-    setResolvedIds((prev) => new Set([...prev, id]));
-    onResolved(id);
-  }, [onResolved]);
+  const handleResolved = useCallback(
+    (id: string) => {
+      setResolvedIds((prev) => new Set([...prev, id]));
+      onResolved(id);
+    },
+    [onResolved]
+  );
 
   const visibleItems = misconceptions.filter((mc) => !resolvedIds.has(mc.id));
 
   return (
-    <div id="misconception-panel">
-      {/* Panel header */}
-      <div className="flex items-center justify-between mb-5">
+    <div id="misconception-panel" className="space-y-4">
+      <div className="flex items-center justify-between pb-3 border-b border-[#E5E0D8]">
         <div>
-          <h3 className="font-['Plus_Jakarta_Sans'] font-bold text-white">Misconceptions</h3>
-          <p className="text-xs text-white/40 mt-0.5">
+          <h3 className="text-base font-bold text-[#24231F]">Misconceptions to Review</h3>
+          <p className="text-xs text-[#66635B] mt-0.5">
             {loading
-              ? "Loading..."
+              ? "Loading concepts..."
               : visibleItems.length === 0
-              ? "All misconceptions resolved"
-              : `${visibleItems.length} unresolved — review and mark as understood`}
+              ? "Nothing pending review"
+              : `${visibleItems.length} concept${visibleItems.length === 1 ? "" : "s"} identified during interview practice`}
           </p>
         </div>
         {!loading && visibleItems.length > 0 && (
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-400">
-            {visibleItems.length} pending
-          </span>
+          <Tag variant="warning">{visibleItems.length} to review</Tag>
         )}
       </div>
 
-      {/* Content */}
       {loading ? (
-        <Skeleton />
+        <div className="space-y-3 animate-pulse">
+          {[1, 2].map((i) => (
+            <div key={i} className="h-32 rounded-xl bg-[#EFECE6]" />
+          ))}
+        </div>
       ) : error ? (
-        <div className="flex items-center gap-2 text-sm text-red-400 p-4 bg-red-500/5 border border-red-500/15 rounded-xl">
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Failed to load misconceptions
-        </div>
+        <InlineAlert type="error" message="Unable to load concepts to review." />
       ) : visibleItems.length === 0 ? (
-        <div className="py-8 text-center space-y-2">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto mb-3">
-            <svg className="w-5 h-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          <p className="text-sm font-medium text-white/60">No pending misconceptions</p>
-          <p className="text-xs text-white/30">
-            {misconceptions.length > 0
-              ? "All your misconceptions have been resolved. Great work!"
-              : "Complete an interview for the AI to identify any knowledge gaps."}
-          </p>
-        </div>
+        <EmptyState
+          title="You have no pending misconceptions to review"
+          description={
+            misconceptions.length > 0
+              ? "All previously flagged concepts have been reviewed."
+              : "As you practice mock interviews, any subtle misunderstandings will appear here with explanations and follow-up drills."
+          }
+        />
       ) : (
         <div className="space-y-3">
           {visibleItems.map((mc) => (
-            <MisconceptionCard key={mc.id} mc={mc} onResolved={handleResolved} />
+            <MisconceptionCard
+              key={mc.id}
+              mc={mc}
+              onResolved={handleResolved}
+              onPracticeTopic={onPracticeTopic}
+            />
           ))}
         </div>
       )}

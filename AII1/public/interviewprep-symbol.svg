@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- InterviewPrep Original Symbol: Preparation Pillar + Articulate Dialogue Loop -->
+  <!-- Left Pillar "I" (Preparation & Precision) -->
+  <rect x="13" y="13" width="9" height="38" rx="4.5" fill="currentColor" class="ip-stem" />
+  <!-- Dynamic Conversational "P" (Interview & Confidence) -->
+  <path d="M28 13H42C48.0751 13 53 17.9249 53 24C53 30.0751 48.0751 35 42 35H32.5V39.5C32.5 41.9853 30.4853 44 28 44V13Z" fill="#D96B42" class="ip-loop" />
+  <!-- Dialogue Aperture / Focus Notch -->
+  <circle cx="41" cy="24" r="4.5" fill="#FFFFFF" class="ip-counter" />
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 48" fill="none">
+  <!-- InterviewPrep Dark Horizontal Logo -->
+  <g transform="translate(4, 6)">
+    <g transform="scale(0.5625)">
+      <rect x="13" y="13" width="9" height="38" rx="4.5" fill="#FFFFFF" />
+      <path d="M28 13H42C48.0751 13 53 17.9249 53 24C53 30.0751 48.0751 35 42 35H32.5V39.5C32.5 41.9853 30.4853 44 28 44V13Z" fill="#E27D56" />
+      <circle cx="41" cy="24" r="4.5" fill="#24231F" />
+    </g>
+  </g>
+  <text x="48" y="31" font-family="'Plus Jakarta Sans', system-ui, -apple-system, sans-serif" font-size="21" font-weight="700" letter-spacing="-0.03em" fill="#FFFFFF">Interview<tspan fill="#E27D56">Prep</tspan></text>
+  <rect x="194" y="15" width="28" height="18" rx="5" fill="#36332E" stroke="#4D4942" stroke-width="1" />
+  <text x="208" y="28" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="600" fill="#DCD6CC" text-anchor="middle">AI</text>
+</svg>

@@ -6,18 +6,12 @@ import {
   FileText,
   Send,
   Loader2,
-  CheckCircle2,
-  AlertTriangle,
-  Lightbulb,
-  Sparkles,
   RefreshCw,
-  Play,
   ChevronDown,
   ChevronUp,
-  ShieldAlert,
-  ChevronRight
 } from "lucide-react";
 import { apiFetch } from "../../../lib/api";
+import { Panel, Btn, InlineAlert, Tag, ScoreBar } from "../design/Primitives";
 
 export interface ProjectPitchPracticeContext {
   pitch: string;
@@ -37,12 +31,19 @@ export function ProjectPitchPracticeScreen({
   const [showScript, setShowScript] = useState(false);
   const [candidateAnswer, setCandidateAnswer] = useState("");
   const [recording, setRecording] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState<"ready" | "denied" | "unsupported">("ready");
   const [timer, setTimer] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<{
     overallScore: number;
-    dimensions: { structure: number; clarity: number; simplicity: number; technicalCorrectness: number; ownership: number };
+    dimensions: {
+      structure: number;
+      clarity: number;
+      simplicity: number;
+      technicalCorrectness: number;
+      ownership: number;
+    };
     whatWasGood: string[];
     whatWasUnclear: string[];
     whatWasTooComplex: string[];
@@ -52,14 +53,16 @@ export function ProjectPitchPracticeScreen({
     dynamicFollowUps: string[];
   } | null>(null);
 
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<any>(null);
 
-  // Setup Web Speech API
   useEffect(() => {
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognitionCtor) return;
+    if (!SpeechRecognitionCtor) {
+      setVoiceStatus("unsupported");
+      return;
+    }
 
     const r = new SpeechRecognitionCtor();
     r.continuous = true;
@@ -77,7 +80,13 @@ export function ProjectPitchPracticeScreen({
     };
 
     r.onend = () => setRecording(false);
-    r.onerror = () => setRecording(false);
+    r.onerror = (event: any) => {
+      setRecording(false);
+      if (event?.error === "not-allowed") {
+        setVoiceStatus("denied");
+        setError("Microphone access denied. Enable mic permission in your browser settings or type your pitch below.");
+      }
+    };
 
     recognitionRef.current = r;
     return () => {
@@ -87,12 +96,11 @@ export function ProjectPitchPracticeScreen({
     };
   }, []);
 
-  // Timer interval
   useEffect(() => {
     if (recording) {
       timerRef.current = setInterval(() => setTimer((t) => t + 1), 1000);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
+    } else if (timerRef.current) {
+      clearInterval(timerRef.current);
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -100,7 +108,7 @@ export function ProjectPitchPracticeScreen({
   }, [recording]);
 
   const toggleRecording = () => {
-    if (!recognitionRef.current) return;
+    if (!recognitionRef.current || voiceStatus === "unsupported") return;
     if (recording) {
       recognitionRef.current.stop();
       setRecording(false);
@@ -111,7 +119,7 @@ export function ProjectPitchPracticeScreen({
         setRecording(true);
         setTimer(0);
       } catch {
-        setError("Could not access microphone.");
+        setError("Could not access microphone. You can type or paste your spoken pitch below.");
       }
     }
   };
@@ -122,7 +130,7 @@ export function ProjectPitchPracticeScreen({
   const handleEvaluate = async () => {
     const answer = candidateAnswer.trim();
     if (!answer) {
-      setError("Please provide your project explanation before submitting.");
+      setError("Please enter or record your explanation before submitting.");
       return;
     }
     if (recording && recognitionRef.current) {
@@ -145,7 +153,7 @@ export function ProjectPitchPracticeScreen({
       });
       setEvaluation(res);
     } catch (err: any) {
-      setError(err.message || "Failed to evaluate pitch.");
+      setError(err.message || "Failed to evaluate pitch. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -159,266 +167,205 @@ export function ProjectPitchPracticeScreen({
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-6 py-8">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-8 py-8 text-[#24231F] space-y-6">
+      <div className="flex items-center justify-between pb-4 border-b border-[#E5E0D8]">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-white/60 hover:text-white text-xs font-semibold px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 text-[#66635B] hover:text-[#24231F] text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#D8D2C8] bg-white cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Back to Analysis
         </button>
-        <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-500/15 border border-teal-500/25 text-teal-300 font-medium">
-          Project Pitch Coaching
-        </span>
+        <Tag variant="accent">Pitch Coaching</Tag>
       </div>
 
-      {/* Header & Target Duration Selector */}
-      <div className="bg-[#0d1730] border border-white/10 rounded-2xl p-6 mb-6 shadow-xl space-y-4">
+      {/* Prompt & Target Duration */}
+      <Panel className="p-6 space-y-5">
         <div>
-          <h1 className="text-white text-2xl font-bold font-['Plus_Jakarta_Sans']">
-            Practice Your Project Pitch
-          </h1>
-          <p className="text-sm text-white/50 mt-1">
-            Interviewer Question: <span className="text-white font-semibold italic">"Tell me about your project."</span>
+          <h1 className="text-2xl font-bold text-[#24231F]">Practice Your Project Explanation</h1>
+          <p className="text-sm text-[#66635B] mt-1">
+            Prompt: <span className="font-semibold text-[#24231F]">"Walk me through this project and what you personally built."</span>
           </p>
         </div>
 
-        {/* Pitch Duration Targets */}
         <div>
-          <label className="text-xs font-bold text-white/40 uppercase tracking-wider block mb-2">
-            Target Pitch Length
+          <label className="text-xs font-semibold text-[#4A473F] uppercase tracking-wider block mb-2.5">
+            Target Duration
           </label>
-          <div className="flex gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
-              { id: "30s", label: "30 Seconds", desc: "Elevator hook (Problem + Tech + Impact)" },
-              { id: "60s", label: "60 Seconds", desc: "Standard screen (Stack + Architecture + Role)" },
-              { id: "2min", label: "2 Minutes", desc: "Deep dive (Challenges + Decisions + Results)" },
+              { id: "30s", label: "30 Seconds", desc: "Elevator hook: Problem + Stack" },
+              { id: "60s", label: "60 Seconds", desc: "Standard screen: Architecture + Your Role" },
+              { id: "2min", label: "2 Minutes", desc: "Deep dive: Trade-offs + Results" },
             ].map((opt) => (
               <button
                 key={opt.id}
                 onClick={() => setDuration(opt.id as any)}
-                className={`flex-1 p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                className={`p-3 rounded-lg border text-left cursor-pointer transition-colors ${
                   duration === opt.id
-                    ? "bg-[#4f6ef7]/15 border-[#4f6ef7] text-white"
-                    : "bg-white/2 border-white/6 text-white/50 hover:border-white/15"
+                    ? "bg-[#FDF3EF] border-[#D96B42] text-[#24231F]"
+                    : "bg-[#FAF8F5] border-[#E5E0D8] text-[#66635B] hover:border-[#C0BAAF]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-bold">{opt.label}</span>
-                  <Clock className="w-3.5 h-3.5 text-white/30" />
+                  <span className="text-xs font-bold text-[#24231F]">{opt.label}</span>
+                  <Clock className="w-3.5 h-3.5 text-[#8C887E]" />
                 </div>
-                <p className="text-[10px] text-white/40 line-clamp-1">{opt.desc}</p>
+                <p className="text-[11px] text-[#66635B]">{opt.desc}</p>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Reference Pitch Accordion */}
-        <div className="pt-2 border-t border-white/6">
+        <div className="pt-3 border-t border-[#E5E0D8]">
           <button
             onClick={() => setShowScript(!showScript)}
-            className="flex items-center justify-between w-full text-xs text-white/50 hover:text-white transition-colors cursor-pointer"
+            className="flex items-center justify-between w-full text-xs text-[#66635B] hover:text-[#24231F] transition-colors cursor-pointer font-semibold"
           >
-            <span className="flex items-center gap-1.5 font-medium">
-              <FileText className="w-3.5 h-3.5 text-[#818cf8]" />
-              {showScript ? "Hide Reference Script" : "Show AI-Generated Pitch Script"}
+            <span className="flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-[#D96B42]" />
+              {showScript ? "Hide Reference Outline" : "View Suggested Reference Script"}
             </span>
             {showScript ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
           {showScript && (
-            <div className="mt-3 p-4 bg-black/40 border border-white/8 rounded-xl text-xs text-white/70 leading-relaxed whitespace-pre-wrap font-sans">
+            <div className="mt-3 p-4 bg-[#FAF8F5] border border-[#E5E0D8] rounded-lg text-sm text-[#4A473F] leading-relaxed whitespace-pre-wrap">
               {context.pitch}
             </div>
           )}
         </div>
-      </div>
+      </Panel>
 
-      {/* Answer Recording & Input Area */}
-      <div className="bg-[#0d1730] border border-white/10 rounded-2xl p-6 mb-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Response Recorder & Editor */}
+      <Panel className="p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <label className="text-xs font-bold text-white uppercase tracking-wider">
-              Your Spoken Explanation
+            <label htmlFor="pitch-textarea" className="text-xs font-bold text-[#24231F] uppercase tracking-wider">
+              Your Explanation
             </label>
             {recording && (
-              <span className="flex items-center gap-1.5 text-xs text-red-400 font-['JetBrains_Mono'] bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
-                <span className="w-2 h-2 rounded-full bg-red-400 animate-ping" />
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#B3261E] font-['JetBrains_Mono'] bg-[#FCEEEE] px-2.5 py-0.5 rounded border border-[#F0C6C4]">
+                <span className="w-2 h-2 rounded-full bg-[#B3261E] animate-pulse" />
                 {formatTimer(timer)}
               </span>
             )}
           </div>
-          <button
-            onClick={toggleRecording}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
-              recording
-                ? "bg-red-500/20 text-red-300 border border-red-500/30 animate-pulse"
-                : "bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/30"
-            }`}
-          >
-            <Mic2 className="w-3.5 h-3.5" />
-            {recording ? "Stop Recording" : "Record Pitch"}
-          </button>
+          {voiceStatus !== "unsupported" && (
+            <button
+              onClick={toggleRecording}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border transition-colors ${
+                recording
+                  ? "bg-[#FCEEEE] text-[#B3261E] border-[#F0C6C4]"
+                  : "bg-[#FAF8F5] hover:bg-[#EFECE6] text-[#24231F] border-[#D8D2C8]"
+              }`}
+            >
+              <Mic2 className="w-3.5 h-3.5" />
+              {recording ? "Stop Recording" : "Speak Answer"}
+            </button>
+          )}
         </div>
 
         <textarea
+          id="pitch-textarea"
           value={candidateAnswer}
           onChange={(e) => setCandidateAnswer(e.target.value)}
-          placeholder='Start with: "I built this project to solve..." Use simple spoken English and highlight your personal contribution.'
+          placeholder='Example: "I built this project to solve..." Explain clearly in first person and specify what you owned.'
           rows={6}
           disabled={submitting}
-          className="w-full bg-white/4 border border-white/10 rounded-xl p-4 text-white text-sm focus:outline-none focus:border-teal-500/50 leading-relaxed placeholder:text-white/30"
+          className="w-full bg-white border border-[#D8D2C8] rounded-lg p-3.5 text-sm text-[#24231F] placeholder:text-[#8C887E] focus:outline-none focus:border-[#D96B42] focus:ring-2 focus:ring-[#D96B42]/15 leading-relaxed"
         />
 
-        {error && (
-          <p className="text-xs text-red-400 flex items-center gap-1.5">
-            <AlertTriangle className="w-3.5 h-3.5" /> {error}
-          </p>
-        )}
+        {error && <InlineAlert type="error" message={error} />}
 
-        <div className="flex items-center justify-between pt-2">
-          <p className="text-[11px] text-white/40">
-            Rules: Simple spoken English, short sentences, clear personal contribution, no marketing buzzwords.
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <p className="text-xs text-[#66635B]">
+            Focus on plain technical language, concrete trade-offs, and your personal role.
           </p>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             {evaluation && (
-              <button
-                onClick={handleRetry}
-                className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all"
-              >
-                <RefreshCw className="w-3.5 h-3.5" /> Retry
-              </button>
+              <Btn variant="secondary" size="sm" onClick={handleRetry}>
+                <RefreshCw className="w-3.5 h-3.5" /> Reset
+              </Btn>
             )}
-            <button
-              onClick={handleEvaluate}
-              disabled={submitting || !candidateAnswer.trim()}
-              className="px-5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-black text-xs font-bold flex items-center gap-1.5 shadow-md shadow-teal-500/20 disabled:opacity-50 cursor-pointer transition-all"
-            >
+            <Btn variant="primary" onClick={handleEvaluate} disabled={submitting || !candidateAnswer.trim()}>
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              {submitting ? "Analyzing Pitch..." : "Evaluate Pitch"}
-            </button>
+              {submitting ? "Evaluating Pitch..." : "Evaluate Pitch"}
+            </Btn>
           </div>
         </div>
-      </div>
+      </Panel>
 
-      {/* Evaluation Results */}
+      {/* Evaluation Breakdown */}
       {evaluation && (
-        <div className="bg-[#0d1730] border border-white/10 rounded-2xl p-6 shadow-2xl space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-white/8">
+        <Panel className="p-6 space-y-6">
+          <div className="flex items-center justify-between pb-4 border-b border-[#E5E0D8]">
             <div>
-              <h2 className="text-white font-bold text-base">Pitch Coaching Breakdown</h2>
-              <p className="text-xs text-white/40">Analyzed for structure, clarity, simplicity, and ownership</p>
+              <h2 className="text-lg font-bold text-[#24231F]">Pitch Feedback</h2>
+              <p className="text-xs text-[#66635B]">Scored across structure, clarity, accuracy, and personal ownership</p>
             </div>
-            <div className="flex items-center gap-2">
-              <span className={`text-2xl font-bold font-['JetBrains_Mono'] ${
-                evaluation.overallScore >= 80 ? "text-[#2dd4bf]" : evaluation.overallScore >= 60 ? "text-amber-400" : "text-red-400"
-              }`}>
-                {evaluation.overallScore}%
-              </span>
-            </div>
+            <span className="text-2xl font-bold font-['JetBrains_Mono'] text-[#24231F]">
+              {evaluation.overallScore}%
+            </span>
           </div>
 
-          {/* Dimension Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-            <div className="bg-white/3 border border-white/6 p-3 rounded-xl">
-              <p className="text-white/40 text-[10px] uppercase font-bold">Structure</p>
-              <p className="text-base font-bold font-['JetBrains_Mono'] text-white mt-1">
-                {evaluation.dimensions.structure}%
-              </p>
-            </div>
-            <div className="bg-white/3 border border-white/6 p-3 rounded-xl">
-              <p className="text-white/40 text-[10px] uppercase font-bold">Clarity</p>
-              <p className="text-base font-bold font-['JetBrains_Mono'] text-white mt-1">
-                {evaluation.dimensions.clarity}%
-              </p>
-            </div>
-            <div className="bg-white/3 border border-white/6 p-3 rounded-xl">
-              <p className="text-white/40 text-[10px] uppercase font-bold">Simplicity</p>
-              <p className="text-base font-bold font-['JetBrains_Mono'] text-white mt-1">
-                {evaluation.dimensions.simplicity}%
-              </p>
-            </div>
-            <div className="bg-white/3 border border-white/6 p-3 rounded-xl">
-              <p className="text-white/40 text-[10px] uppercase font-bold">Tech Accuracy</p>
-              <p className="text-base font-bold font-['JetBrains_Mono'] text-white mt-1">
-                {evaluation.dimensions.technicalCorrectness}%
-              </p>
-            </div>
-            <div className="bg-white/3 border border-white/6 p-3 rounded-xl">
-              <p className="text-white/40 text-[10px] uppercase font-bold">Ownership</p>
-              <p className="text-base font-bold font-['JetBrains_Mono'] text-white mt-1">
-                {evaluation.dimensions.ownership}%
-              </p>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <ScoreBar label="Structure" value={evaluation.dimensions.structure} tone="charcoal" />
+            <ScoreBar label="Clarity" value={evaluation.dimensions.clarity} tone="charcoal" />
+            <ScoreBar label="Simplicity" value={evaluation.dimensions.simplicity} tone="accent" />
+            <ScoreBar label="Tech Accuracy" value={evaluation.dimensions.technicalCorrectness} tone="success" />
+            <ScoreBar label="Ownership" value={evaluation.dimensions.ownership} tone="accent" />
           </div>
 
-          {/* Unsupported Claims Flag */}
-          {evaluation.unsupportedClaims && evaluation.unsupportedClaims.length > 0 && (
-            <div className="p-4 bg-amber-500/10 border border-amber-500/25 rounded-xl space-y-1 text-xs text-amber-200">
-              <div className="flex items-center gap-2 font-bold text-amber-300">
-                <ShieldAlert className="w-4 h-4" />
-                <span>Unsupported Claims Flagged:</span>
-              </div>
-              {evaluation.unsupportedClaims.map((claim, idx) => (
-                <p key={idx} className="text-amber-300">• {claim}</p>
-              ))}
-            </div>
+          {evaluation.unsupportedClaims?.length > 0 && (
+            <InlineAlert
+              type="warning"
+              title="Claims not verified against repo code"
+              message={evaluation.unsupportedClaims.join(" • ")}
+            />
           )}
 
-          {/* Feedback Columns: What Was Good vs What Was Unclear / Missing */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {evaluation.whatWasGood.length > 0 && (
-              <div className="bg-green-500/5 border border-green-500/20 p-4 rounded-xl space-y-1.5">
-                <p className="font-bold text-green-300 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" /> What Was Good:
-                </p>
+              <div className="bg-[#EEF6F1] border border-[#C5DEC9] p-4 rounded-lg space-y-1.5 text-xs">
+                <p className="font-bold text-[#185636]">What Worked Well</p>
                 {evaluation.whatWasGood.map((item, idx) => (
-                  <p key={idx} className="text-white/80">• {item}</p>
+                  <p key={idx} className="text-[#24231F]">• {item}</p>
                 ))}
               </div>
             )}
             {evaluation.whatWasMissing.length > 0 && (
-              <div className="bg-amber-500/5 border border-amber-500/20 p-4 rounded-xl space-y-1.5">
-                <p className="font-bold text-amber-300 flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4" /> What Was Missing:
-                </p>
+              <div className="bg-[#FDF6EA] border border-[#EAD6B0] p-4 rounded-lg space-y-1.5 text-xs">
+                <p className="font-bold text-[#7D490D]">What to Add</p>
                 {evaluation.whatWasMissing.map((item, idx) => (
-                  <p key={idx} className="text-white/80">• {item}</p>
+                  <p key={idx} className="text-[#24231F]">• {item}</p>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Improved Spoken Answer (Section 9 & 10) */}
           {evaluation.improvedAnswer && (
-            <div className="bg-teal-500/8 border border-teal-500/20 p-5 rounded-xl space-y-2 text-xs">
-              <p className="font-bold text-teal-300 flex items-center gap-1.5 text-sm">
-                <Sparkles className="w-4 h-4 text-teal-400" />
-                Polished Spoken Answer (Simple English):
-              </p>
-              <p className="text-white/85 leading-relaxed text-sm italic whitespace-pre-wrap">
-                "{evaluation.improvedAnswer}"
+            <div className="bg-[#FAF8F5] border border-[#E5E0D8] p-4 rounded-lg space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#D96B42]">Suggested Spoken Revision</p>
+              <p className="text-sm text-[#24231F] leading-relaxed whitespace-pre-wrap">
+                {evaluation.improvedAnswer}
               </p>
             </div>
           )}
 
-          {/* Dynamic Follow-Ups Drill */}
-          {evaluation.dynamicFollowUps && evaluation.dynamicFollowUps.length > 0 && (
-            <div className="bg-white/3 border border-white/6 p-5 rounded-xl space-y-3 text-xs">
-              <p className="font-bold text-white flex items-center gap-1.5">
-                <Lightbulb className="w-4 h-4 text-[#818cf8]" />
-                Likely Technical Follow-Ups to Prepare For:
+          {evaluation.dynamicFollowUps?.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-[#E5E0D8]">
+              <p className="text-xs font-bold text-[#24231F] uppercase tracking-wider">
+                Likely Follow-Up Questions
               </p>
               <div className="space-y-2">
                 {evaluation.dynamicFollowUps.map((q, idx) => (
-                  <div key={idx} className="p-3 bg-black/30 border border-white/5 rounded-lg flex items-center justify-between gap-3">
-                    <span className="text-white/85 font-medium">{q}</span>
+                  <div key={idx} className="p-3 bg-[#FAF8F5] border border-[#E5E0D8] rounded-lg text-sm text-[#24231F]">
+                    {q}
                   </div>
                 ))}
               </div>
             </div>
           )}
-        </div>
+        </Panel>
       )}
     </div>
   );
