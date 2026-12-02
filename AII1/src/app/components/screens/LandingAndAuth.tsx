@@ -151,6 +151,7 @@ export function LandingScreen({
                 desc: `Practice multiple-choice questions across ${TOPIC_REGISTRY.length} core engineering domains—or upload PDF lecture notes to turn your own study material into drills.`,
                 linkLabel: "Explore technical practice",
                 route: "seo-technical-practice" as Screen,
+                href: "/technical-interview-practice",
               },
               {
                 num: "02",
@@ -158,6 +159,7 @@ export function LandingScreen({
                 desc: "Simulate Technical, Behavioral (STAR), Resume Deep-Dive, and Project Defense interviews with evaluation across clarity, concept coverage, and filler words.",
                 linkLabel: "Explore interview room",
                 route: "seo-mock-interview" as Screen,
+                href: "/ai-mock-interview",
               },
               {
                 num: "03",
@@ -165,6 +167,7 @@ export function LandingScreen({
                 desc: "Upload a ZIP archive or paste a public GitHub URL. Extracts detected stack, data flow, key files, security observations, and code-grounded interview questions.",
                 linkLabel: "Explore project defense",
                 route: "seo-project-defense" as Screen,
+                href: "/project-interview-preparation",
               },
               {
                 num: "04",
@@ -172,6 +175,7 @@ export function LandingScreen({
                 desc: "Draft clean single-column resumes, pull factual bullets straight from your codebases, check bullet action verbs, and export readable multi-page PDFs.",
                 linkLabel: "Explore resume studio",
                 route: "seo-resume-analyzer" as Screen,
+                href: "/resume-analyzer",
               },
             ].map((item) => (
               <div key={item.num} className="pb-6 border-b border-[#E5E0D8] flex flex-col justify-between">
@@ -182,12 +186,16 @@ export function LandingScreen({
                   <h3 className="text-lg font-bold text-[#24231F] mt-1 mb-2">{item.title}</h3>
                   <p className="text-sm text-[#66635B] leading-relaxed mb-4">{item.desc}</p>
                 </div>
-                <button
-                  onClick={() => navigate(item.route)}
-                  className="self-start text-xs font-semibold text-[#24231F] hover:text-[#D96B42] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                <a
+                  href={item.href}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.route);
+                  }}
+                  className="self-start text-xs font-semibold text-[#24231F] hover:text-[#D96B42] inline-flex items-center gap-1.5 transition-colors"
                 >
                   {item.linkLabel} <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+                </a>
               </div>
             ))}
           </div>
@@ -213,8 +221,50 @@ export function LandingScreen({
 
       {/* Footer */}
       <footer className="border-t border-[#E5E0D8] bg-[#FAF8F5] py-7 px-4 sm:px-8">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#66635B]">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-[#66635B]">
           <span>© 2026 InterviewPrep AI</span>
+          <nav aria-label="Guides and platform tools" className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <a
+              href="/ai-mock-interview"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("seo-mock-interview");
+              }}
+              className="hover:text-[#24231F]"
+            >
+              Mock Interviews
+            </a>
+            <a
+              href="/technical-interview-practice"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("seo-technical-practice");
+              }}
+              className="hover:text-[#24231F]"
+            >
+              Topic Practice
+            </a>
+            <a
+              href="/project-interview-preparation"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("seo-project-defense");
+              }}
+              className="hover:text-[#24231F]"
+            >
+              Project Defense
+            </a>
+            <a
+              href="/resume-analyzer"
+              onClick={(e) => {
+                e.preventDefault();
+                navigate("seo-resume-analyzer");
+              }}
+              className="hover:text-[#24231F]"
+            >
+              Resume Studio
+            </a>
+          </nav>
           <div className="flex flex-wrap items-center gap-6">
             <button onClick={onOpenPrivacy} className="hover:text-[#24231F] cursor-pointer">
               Privacy Policy

@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { analytics } from "../lib/analytics";
+import { applyRouteSeoMeta, getSeoMetaByPath, getSeoMetaByScreen } from "../lib/seoRoutes";
 import type { ResumeFormData } from "../types/resume";
 
 import type {
@@ -88,20 +89,9 @@ function getInitialScreen(): Screen {
   if (hash.includes("type=recovery") || query.includes("type=recovery")) {
     return "reset-password";
   }
-  const path = window.location.pathname.toLowerCase().replace(/\/$/, "");
-  if (path === "/ai-mock-interview") return "seo-mock-interview";
-  if (path === "/resume-analyzer") return "seo-resume-analyzer";
-  if (path === "/technical-interview-practice") return "seo-technical-practice";
-  if (path === "/project-interview-preparation") return "seo-project-defense";
-  return "landing";
+  const seoMatch = getSeoMetaByPath(window.location.pathname);
+  return seoMatch ? seoMatch.screen : "landing";
 }
-
-const SEO_TITLES: Partial<Record<Screen, string>> = {
-  "seo-mock-interview": "AI Mock Interview Practice | InterviewPrep AI",
-  "seo-resume-analyzer": "ATS-Friendly Resume Builder & Audit | InterviewPrep AI",
-  "seo-technical-practice": "Technical Interview Practice Topics | InterviewPrep AI",
-  "seo-project-defense": "Project Codebase Defense Prep | InterviewPrep AI",
-};
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(getInitialScreen);
@@ -265,9 +255,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    document.title =
-      SEO_TITLES[screen] ?? "InterviewPrep AI — Technical Interview Preparation Studio";
+    applyRouteSeoMeta(screen);
   }, [screen]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const seoMatch = getSeoMetaByPath(window.location.pathname);
+      if (seoMatch) {
+        setScreen(seoMatch.screen);
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   const navigate = (s: Screen) => {
     if (PROTECTED_SCREENS.includes(s) && !user) {
@@ -275,7 +275,10 @@ export default function App() {
       return;
     }
     if (s !== "auth") setAuthBannerMsg(null);
-    if (s === "landing" && window.location.pathname !== "/") {
+    const seoTarget = getSeoMetaByScreen(s);
+    if (seoTarget && window.location.pathname !== seoTarget.path) {
+      window.history.pushState({}, "", seoTarget.path);
+    } else if (!seoTarget && window.location.pathname !== "/") {
       window.history.replaceState({}, document.title, "/");
     }
     setScreen(s);
@@ -667,24 +670,28 @@ export default function App() {
       <AiMockInterviewLanding
         onStart={() => navigate(user ? "interview-setup" : "auth")}
         onHome={() => navigate("landing")}
+        onNavigateScreen={(s) => navigate(s as Screen)}
       />
     ),
     "seo-resume-analyzer": (
       <ResumeAnalyzerLanding
         onStart={() => navigate(user ? "resume-home" : "auth")}
         onHome={() => navigate("landing")}
+        onNavigateScreen={(s) => navigate(s as Screen)}
       />
     ),
     "seo-technical-practice": (
       <TechnicalPracticeLanding
         onStart={() => navigate(user ? "quiz-select" : "auth")}
         onHome={() => navigate("landing")}
+        onNavigateScreen={(s) => navigate(s as Screen)}
       />
     ),
     "seo-project-defense": (
       <ProjectDefenseLanding
         onStart={() => navigate(user ? "project-upload" : "auth")}
         onHome={() => navigate("landing")}
+        onNavigateScreen={(s) => navigate(s as Screen)}
       />
     ),
   };

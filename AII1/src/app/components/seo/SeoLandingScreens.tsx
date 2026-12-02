@@ -12,30 +12,43 @@ import { TOPIC_REGISTRY } from "../../../lib/topicRegistry";
 interface SeoLandingProps {
   onStart: () => void;
   onHome: () => void;
+  onNavigateScreen?: (screen: string) => void;
 }
 
 function PublicShell({
   onHome,
+  onNavigateScreen,
   ctaLabel,
   onStart,
   children,
 }: {
   onHome: () => void;
+  onNavigateScreen?: (screen: string) => void;
   ctaLabel: string;
   onStart: () => void;
   children: React.ReactNode;
 }) {
+  const handleNav = (e: React.MouseEvent<HTMLAnchorElement>, screen: string) => {
+    if (!onNavigateScreen) return;
+    e.preventDefault();
+    onNavigateScreen(screen);
+  };
+
   return (
-    <div className="min-h-screen bg-[#F4F1EA] text-[#24231F]">
+    <div className="min-h-screen bg-[#F4F1EA] text-[#24231F] flex flex-col">
       <header className="border-b border-[#E5E0D8] bg-[#F4F1EA]/95 backdrop-blur-xs sticky top-0 z-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <button
-              onClick={onHome}
-              className="text-xs font-semibold text-[#66635B] hover:text-[#24231F] inline-flex items-center gap-1.5 cursor-pointer"
+            <a
+              href="/"
+              onClick={(e) => {
+                e.preventDefault();
+                onHome();
+              }}
+              className="text-xs font-semibold text-[#66635B] hover:text-[#24231F] inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> Home
-            </button>
+            </a>
             <span className="text-[#DCD6CC]">|</span>
             <BrandLogo variant="full" theme="light" size="sm" />
           </div>
@@ -47,14 +60,26 @@ function PublicShell({
           </button>
         </div>
       </header>
-      <main className="max-w-4xl mx-auto px-4 sm:px-8 py-14 space-y-12">{children}</main>
+      <main className="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-8 py-14 space-y-12">{children}</main>
+      <footer className="border-t border-[#E5E0D8] bg-[#FAF8F5] py-6 px-4 sm:px-8">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#66635B]">
+          <span>© 2026 InterviewPrep AI</span>
+          <nav aria-label="Platform guides" className="flex flex-wrap gap-x-5 gap-y-2">
+            <a href="/" onClick={(e) => handleNav(e, "landing")} className="hover:text-[#24231F]">Home</a>
+            <a href="/ai-mock-interview" onClick={(e) => handleNav(e, "seo-mock-interview")} className="hover:text-[#24231F]">Mock Interviews</a>
+            <a href="/technical-interview-practice" onClick={(e) => handleNav(e, "seo-technical-practice")} className="hover:text-[#24231F]">CS Topic Quizzes</a>
+            <a href="/project-interview-preparation" onClick={(e) => handleNav(e, "seo-project-defense")} className="hover:text-[#24231F]">Project Defense</a>
+            <a href="/resume-analyzer" onClick={(e) => handleNav(e, "seo-resume-analyzer")} className="hover:text-[#24231F]">ATS Resume Studio</a>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }
 
-export function AiMockInterviewLanding({ onStart, onHome }: SeoLandingProps) {
+export function AiMockInterviewLanding({ onStart, onHome, onNavigateScreen }: SeoLandingProps) {
   return (
-    <PublicShell onHome={onHome} ctaLabel="Open Interview Room" onStart={onStart}>
+    <PublicShell onHome={onHome} onNavigateScreen={onNavigateScreen} ctaLabel="Open Interview Room" onStart={onStart}>
       <div className="space-y-4">
         <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
           Mock Interview Room
@@ -104,9 +129,9 @@ export function AiMockInterviewLanding({ onStart, onHome }: SeoLandingProps) {
   );
 }
 
-export function ResumeAnalyzerLanding({ onStart, onHome }: SeoLandingProps) {
+export function ResumeAnalyzerLanding({ onStart, onHome, onNavigateScreen }: SeoLandingProps) {
   return (
-    <PublicShell onHome={onHome} ctaLabel="Open Resume Studio" onStart={onStart}>
+    <PublicShell onHome={onHome} onNavigateScreen={onNavigateScreen} ctaLabel="Open Resume Studio" onStart={onStart}>
       <div className="space-y-4">
         <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
           Resume Studio
@@ -156,9 +181,9 @@ export function ResumeAnalyzerLanding({ onStart, onHome }: SeoLandingProps) {
   );
 }
 
-export function TechnicalPracticeLanding({ onStart, onHome }: SeoLandingProps) {
+export function TechnicalPracticeLanding({ onStart, onHome, onNavigateScreen }: SeoLandingProps) {
   return (
-    <PublicShell onHome={onHome} ctaLabel="Start Topic Quiz" onStart={onStart}>
+    <PublicShell onHome={onHome} onNavigateScreen={onNavigateScreen} ctaLabel="Start Topic Quiz" onStart={onStart}>
       <div className="space-y-4">
         <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
           {TOPIC_REGISTRY.length} Canonical CS Subjects
@@ -196,9 +221,9 @@ export function TechnicalPracticeLanding({ onStart, onHome }: SeoLandingProps) {
   );
 }
 
-export function ProjectDefenseLanding({ onStart, onHome }: SeoLandingProps) {
+export function ProjectDefenseLanding({ onStart, onHome, onNavigateScreen }: SeoLandingProps) {
   return (
-    <PublicShell onHome={onHome} ctaLabel="Analyze Project" onStart={onStart}>
+    <PublicShell onHome={onHome} onNavigateScreen={onNavigateScreen} ctaLabel="Analyze Project" onStart={onStart}>
       <div className="space-y-4">
         <p className="text-xs font-['JetBrains_Mono'] uppercase tracking-wider text-[#D96B42] font-semibold">
           Repository Defense
