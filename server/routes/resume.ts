@@ -1,3 +1,4 @@
+import { resumeEvidence } from "../lib/resumeEvidence";
 // server/routes/resume.ts
 // Router for all Resume Builder endpoints:
 // - POST /api/resume/extract-reference: extract reference PDF content & structure
@@ -472,7 +473,7 @@ router.post("/generate", async (req: Request, res: Response): Promise<void> => {
   }
 
   // Prompt injection defense
-  const prompt = `You are a professional ATS resume writer. Polish the following raw resume inputs into high-impact, ATS-optimized content.
+  const prompt = `You are a professional ATS resume writer. Polish the following raw resume inputs into concise, interview-ready content. Each bullet should describe one actual contribution, how it was done and an outcome if supplied. Never invent numbers, ownership, technologies or responsibilities. Preserve the candidate's experience level.
 
 Template Style: ${templateId}
 Source Mode: ${sourceMode ?? "from_scratch"}
@@ -720,6 +721,7 @@ export interface AtsAuditCheck {
 }
 
 export interface AtsAuditReport {
+  interviewEvidence?: ReturnType<typeof resumeEvidence>;
   overallScore: number;
   status: "PASS" | "WARNING" | "FAIL";
   pageCount: number;
@@ -1498,6 +1500,7 @@ export async function runAtsValidation(
 
   return {
     overallScore: finalScore,
+    interviewEvidence: resumeEvidence([...(formData.experience || []), ...(formData.projects || [])]),
     status: finalStatus,
     pageCount,
     extractedTextLength: textLength,

@@ -143,7 +143,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           supabase: ['@supabase/supabase-js'],
-          charts: ['recharts'],
           icons: ['lucide-react'],
         },
       },

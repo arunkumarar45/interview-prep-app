@@ -83,6 +83,11 @@ export interface AtsAuditCheck {
 }
 
 export interface AtsAuditReport {
+  interviewEvidence?: {
+    score: number | null;
+    count: number;
+    checks: { label: string; matches: number; tip: string }[];
+  };
   overallScore: number;
   status: "PASS" | "WARNING" | "FAIL";
   pageCount: number;

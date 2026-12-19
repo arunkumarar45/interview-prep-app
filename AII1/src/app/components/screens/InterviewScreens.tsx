@@ -1,3 +1,4 @@
+import { defaultVoice, interviewerPrompt, type InterviewerVoice } from "../../interviewerVoice";
 import { useState, useEffect, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -69,7 +70,8 @@ export function InterviewSetupScreen({
     mode: "technical" | "hr" | "project" | "resume",
     topic: string,
     contextText: string | undefined,
-    inputMode: "voice" | "text"
+    inputMode: "voice" | "text",
+    voice: InterviewerVoice
   ) => void;
   initialMode?: "technical" | "hr" | "project" | "resume";
   initialTopic?: string;
@@ -83,6 +85,26 @@ export function InterviewSetupScreen({
   );
   const [topic, setTopic] = useState<string>(initialTopic || "Java");
   const [inputMode, setInputMode] = useState<"voice" | "text">(defaultInputMode);
+  const [voice, setVoice] = useState(defaultVoice);
+  const [previewMessage, setPreviewMessage] = useState("");
+  useEffect(() => {
+    window.speechSynthesis?.getVoices();
+    return () => window.speechSynthesis?.cancel();
+  }, [inputMode, voice.locale, voice.rate]);
+
+  const previewVoice = () => {
+    const sample = interviewerPrompt("Tell me about a project you worked on. How did you test your API?", voice);
+    if (!sample) {
+      setPreviewMessage("Voice playback is unavailable in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    setPreviewMessage(sample.voice?.name ?? "Using your device's available voice.");
+    sample.onerror = e => {
+      if (e.error !== "canceled" && e.error !== "interrupted") setPreviewMessage("Could not play this voice. Try another option.");
+    };
+    window.speechSynthesis.speak(sample);
+  };
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [savedResumes, setSavedResumes] = useState<SavedResumeRecord[]>([]);
@@ -176,6 +198,7 @@ export function InterviewSetupScreen({
   const canStartProject = mode !== "project" || Boolean(projectResults);
 
   const handleStart = () => {
+    const settings = { ...voice, autoListen: voice.autoListen && inputMode === "voice" };
     if (mode === "resume") {
       const text = getResolvedResumeText();
       const sel = savedResumes.find((r) => r.id === selectedResumeId);
@@ -183,18 +206,18 @@ export function InterviewSetupScreen({
         (sel?.form_data?.contactInfo?.fullName || sel?.generated_content?.contactInfo?.fullName)
           ? `${sel?.form_data?.contactInfo?.fullName || sel?.generated_content?.contactInfo?.fullName}'s Resume`
           : "Resume Deep-Dive";
-      onStart("resume", label, text, inputMode);
+      onStart("resume", label, text, inputMode, settings);
     } else if (mode === "project" && projectResults) {
       onStart(
         "project",
         projectResults.repoName || "Analyzed Repository",
         formatProjectContextText(projectResults),
-        inputMode
+        inputMode, settings
       );
     } else if (mode === "hr") {
-      onStart("hr", "Behavioral & STAR", undefined, inputMode);
+      onStart("hr", "Behavioral & STAR", undefined, inputMode, settings);
     } else {
-      onStart("technical", topic, undefined, inputMode);
+      onStart("technical", topic, undefined, inputMode, settings);
     }
     navigate("interview-live");
   };
@@ -495,6 +518,41 @@ export function InterviewSetupScreen({
           </div>
         </div>
 
+        {inputMode === "voice" && (
+          <div className="space-y-4 rounded-xl border border-[#E5E0D8] bg-white p-4">
+            <div className="flex flex-wrap gap-4 items-end text-sm">
+              <label className="flex flex-col gap-1 font-semibold">Interviewer voice
+                <select className={FIELD_CLASS} value={voice.locale} onChange={e => {
+                  setPreviewMessage("");
+                  setVoice({ ...voice, locale: e.target.value as InterviewerVoice["locale"] });
+                }}>
+                  <option value="en-IN">Indian English</option>
+                  <option value="en-US">US English</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 font-semibold">Speaking pace
+                <select className={FIELD_CLASS} value={voice.rate} onChange={e => setVoice({ ...voice, rate: Number(e.target.value) })}>
+                  <option value={0.75}>Slow</option>
+                  <option value={0.85}>Relaxed</option>
+                  <option value={1}>Normal</option>
+                </select>
+              </label>
+              <button type="button" onClick={previewVoice} className="px-4 py-2 rounded-lg bg-[#24231F] text-white font-semibold">Preview voice</button>
+            </div>
+            <p role="status" className="text-xs text-[#66635B]">{previewMessage || "Voice availability depends on your device."}</p>
+          <label className="flex items-start gap-3 text-sm text-[#24231F] cursor-pointer">
+            <input type="checkbox" checked={voice.autoListen} className="mt-1 accent-[#D96B42]"
+              onChange={e => setVoice({ ...voice, autoListen: e.target.checked })} />
+            <span>Start listening automatically after each spoken question.
+              <span className="block text-xs text-[#66635B] mt-1">
+                Your browser may request microphone access and process speech online.
+                Stop the mic and review your transcript before submitting.
+              </span>
+            </span>
+          </label>
+          </div>
+        )}
+
         <div className="flex justify-end pt-2">
           <Btn
             variant="primary"
@@ -518,6 +576,7 @@ export function InterviewLiveScreen({
   history,
   resumeText,
   initialInputMode = "voice",
+  voice = defaultVoice,
   onAnswerSubmitted,
 }: {
   navigate: (s: Screen) => void;
@@ -526,13 +585,14 @@ export function InterviewLiveScreen({
   topic: string;
   history: Array<{ question: string; answer: string }>;
   resumeText?: string;
+  voice?: InterviewerVoice;
   initialInputMode?: "voice" | "text";
   onAnswerSubmitted: (question: string, answer: string, evaluation: EvaluationResult) => void;
 }) {
   const [activeInputMode, setActiveInputMode] = useState<"voice" | "text">(initialInputMode);
-  const [micState, setMicState] = useState<"ready" | "listening" | "denied" | "unsupported">("ready");
+  const [micState, setMicState] = useState<"ready" | "finishing" | "listening" | "denied" | "unsupported">("ready");
   const [timer, setTimer] = useState(0);
-  const [muted, setMuted] = useState(initialInputMode === "text");
+  const [muted, setMuted] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState("");
   const [currentQuestionId, setCurrentQuestionId] = useState<string | null>(null);
   const [questionLoading, setQuestionLoading] = useState(true);
@@ -546,41 +606,45 @@ export function InterviewLiveScreen({
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const finalAnswerRef = useRef("");
-  const mutedRef = useRef(initialInputMode === "text");
+  const mutedRef = useRef(false);
   const listeningRef = useRef(false);
 
-  const speakQuestion = (text: string) => {
-    if (!text || mutedRef.current || activeInputMode !== "voice") return;
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const interimRef = useRef("");
+  const busyMic = micState === "listening" || micState === "finishing";
+
+  const cancelSpeech = () => {
+    utteranceRef.current = null;
+    window.speechSynthesis?.cancel();
+    setIsSpeaking(false);
+  };
+
+  const speakQuestion = (text: string, listenAfter = false) => {
+    if (!text || mutedRef.current || activeInputMode !== "voice" || busyMic || submitting) return;
     const synth = window.speechSynthesis;
-    if (!synth) return;
-    synth.cancel();
-
-    const doSpeak = (voices: SpeechSynthesisVoice[]) => {
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "en-US";
-      utter.rate = 0.95;
-      const preferred =
-        voices.find(
-          (v) =>
-            v.lang.startsWith("en") &&
-            (v.name.includes("Google") || v.name.includes("Natural") || v.name.includes("Samantha"))
-        ) ?? voices.find((v) => v.lang.startsWith("en"));
-      if (preferred) utter.voice = preferred;
-      utter.onstart = () => setIsSpeaking(true);
-      utter.onend = () => setIsSpeaking(false);
-      utter.onerror = () => setIsSpeaking(false);
-      synth.speak(utter);
-    };
-
-    const voices = synth.getVoices();
-    if (voices.length > 0) doSpeak(voices);
-    else {
-      const onChanged = () => {
-        doSpeak(synth.getVoices());
-        synth.removeEventListener("voiceschanged", onChanged);
-      };
-      synth.addEventListener("voiceschanged", onChanged);
+    const utter = interviewerPrompt(text, voice);
+    if (!utter) {
+      setError("Audio playback is unavailable. Read the question below and speak or type your answer.");
+      return;
     }
+    cancelSpeech();
+    utteranceRef.current = utter;
+    utter.onstart = () => {
+      if (utteranceRef.current === utter) setIsSpeaking(true);
+    };
+    utter.onend = () => {
+      if (utteranceRef.current !== utter) return;
+      utteranceRef.current = null;
+      setIsSpeaking(false);
+      if (listenAfter && !document.hidden && !finalAnswerRef.current.trim()) toggleRecording();
+    };
+    utter.onerror = () => {
+      if (utteranceRef.current !== utter) return;
+      utteranceRef.current = null;
+      setIsSpeaking(false);
+      setError("Could not play the question. Tap Replay or read it below.");
+    };
+    synth.speak(utter);
   };
 
   useEffect(() => {
@@ -608,51 +672,49 @@ export function InterviewLiveScreen({
           interim += t;
         }
       }
-      if (interim) setInterimText(interim);
+      interimRef.current = interim;
+      setInterimText(interim);
     };
 
-    r.onerror = (event: SpeechRecognitionErrorEvent) => {
+    const finish = () => {
       listeningRef.current = false;
+      const tail = interimRef.current.trim();
+      if (tail) {
+        finalAnswerRef.current = (finalAnswerRef.current + " " + tail).trim();
+        setUserAnswer(finalAnswerRef.current);
+      }
+      interimRef.current = "";
       setInterimText("");
+      setMicState(state => state === "denied" ? state : "ready");
+    };
+    r.onerror = event => {
+      finish();
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setMicState("denied");
-        setError("Microphone permission was denied. Allow mic access in your browser or switch to Text Mode below.");
+        setError("Microphone permission was denied. Allow access or switch to Text Mode.");
       } else if (event.error !== "aborted") {
-        setMicState("ready");
-        setError(`Speech recognition paused (${event.error}). You can edit or continue typing below.`);
+        setError("Speech recognition paused (" + event.error + "). Check your transcript or type below.");
       }
     };
-
-    r.onend = () => {
-      if (recognitionRef.current === r && listeningRef.current) {
-        try {
-          r.start();
-        } catch {
-          listeningRef.current = false;
-          setMicState("ready");
-        }
-      }
-    };
-
+    r.onend = finish;
     recognitionRef.current = r;
     return () => {
       listeningRef.current = false;
-      r.onend = null;
+      recognitionRef.current = null;
+      r.onresult = r.onerror = r.onend = null;
       r.abort();
     };
   }, []);
 
   useEffect(() => {
     if (currentQuestion && !questionLoading && activeInputMode === "voice") {
-      speakQuestion(currentQuestion);
+      speakQuestion(currentQuestion, voice.autoListen);
     }
-  }, [currentQuestion, questionLoading]);
-
-  useEffect(() => {
     return () => {
+      utteranceRef.current = null;
       window.speechSynthesis?.cancel();
     };
-  }, []);
+  }, [currentQuestion, questionLoading, activeInputMode]);
 
   const fetchQuestion = () => {
     setQuestionLoading(true);
@@ -689,18 +751,15 @@ export function InterviewLiveScreen({
 
   const toggleRecording = () => {
     const r = recognitionRef.current;
-    if (!r || micState === "unsupported") return;
+    if (!r || micState === "unsupported" || micState === "denied" || micState === "finishing") return;
 
     if (micState === "listening") {
       listeningRef.current = false;
+      setMicState("finishing");
       r.stop();
-      setMicState("ready");
-      setInterimText("");
     } else {
       setError(null);
-      window.speechSynthesis?.cancel();
-      setIsSpeaking(false);
-      finalAnswerRef.current = userAnswer;
+      cancelSpeech();
       try {
         listeningRef.current = true;
         r.start();
@@ -715,28 +774,16 @@ export function InterviewLiveScreen({
   };
 
   const switchToTextMode = () => {
-    if (listeningRef.current && recognitionRef.current) {
-      listeningRef.current = false;
-      recognitionRef.current.stop();
-    }
-    window.speechSynthesis?.cancel();
-    setIsSpeaking(false);
-    mutedRef.current = true;
-    setMuted(true);
+    if (listeningRef.current) toggleRecording();
+    cancelSpeech();
     setActiveInputMode("text");
     setError(null);
   };
 
   const handleSubmitAnswer = async () => {
     const answer = userAnswer.trim();
-    if (!answer) return;
-    if (listeningRef.current && recognitionRef.current) {
-      listeningRef.current = false;
-      recognitionRef.current.stop();
-      setMicState("ready");
-      setInterimText("");
-    }
-    window.speechSynthesis?.cancel();
+    if (!answer || busyMic || submitting) return;
+    cancelSpeech();
     setSubmitting(true);
     setError(null);
     try {
@@ -775,6 +822,7 @@ export function InterviewLiveScreen({
           <div className="flex items-center gap-2">
             <div className="flex bg-[#EFECE6] p-0.5 rounded-lg border border-[#E5E0D8] text-xs">
               <button
+                disabled={busyMic || submitting}
                 onClick={() => setActiveInputMode("voice")}
                 className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
                   activeInputMode === "voice" ? "bg-white text-[#24231F] shadow-xs" : "text-[#66635B]"
@@ -799,8 +847,7 @@ export function InterviewLiveScreen({
                   setMuted(next);
                   mutedRef.current = next;
                   if (next) {
-                    window.speechSynthesis?.cancel();
-                    setIsSpeaking(false);
+                    cancelSpeech();
                   } else if (currentQuestion) {
                     speakQuestion(currentQuestion);
                   }
@@ -891,7 +938,8 @@ export function InterviewLiveScreen({
                 id="interview-text-answer"
                 rows={7}
                 maxLength={3000}
-                value={userAnswer}
+                readOnly={micState === "finishing" || submitting}
+                  value={userAnswer}
                 onChange={(e) => {
                   setUserAnswer(e.target.value);
                   finalAnswerRef.current = e.target.value;
@@ -904,7 +952,7 @@ export function InterviewLiveScreen({
                   variant="primary"
                   size="lg"
                   onClick={handleSubmitAnswer}
-                  disabled={!userAnswer.trim() || submitting || questionLoading || !currentQuestion}
+                  disabled={busyMic || !userAnswer.trim() || submitting || questionLoading || !currentQuestion}
                 >
                   {submitting ? (
                     <>
@@ -955,7 +1003,7 @@ export function InterviewLiveScreen({
                 </div>
               </div>
 
-              {!muted && currentQuestion && !questionLoading && (
+              {!muted && !busyMic && !submitting && currentQuestion && !questionLoading && (
                 <button
                   onClick={() => speakQuestion(currentQuestion)}
                   className="self-start text-xs font-semibold text-[#D96B42] hover:underline cursor-pointer"
@@ -971,7 +1019,7 @@ export function InterviewLiveScreen({
                   <div>
                     <p className="text-sm font-bold text-[#24231F]">Your Answer</p>
                     <p className="text-xs text-[#66635B]">
-                      {micState === "listening"
+                      {micState === "finishing" ? "Finishing transcript..." : micState === "listening"
                         ? "Listening — speak clearly"
                         : micState === "denied"
                         ? "Microphone blocked"
@@ -990,7 +1038,7 @@ export function InterviewLiveScreen({
                   <div className="flex flex-col items-center py-2 gap-2">
                     <button
                       onClick={toggleRecording}
-                      disabled={questionLoading || !currentQuestion}
+                      disabled={submitting || micState === "finishing" || questionLoading || !currentQuestion}
                       aria-label={micState === "listening" ? "Stop recording" : "Start recording"}
                       className={`w-16 h-16 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-45 ${
                         micState === "listening"
@@ -1001,7 +1049,7 @@ export function InterviewLiveScreen({
                       <Mic2 className="w-7 h-7" />
                     </button>
                     <span className="text-xs font-medium text-[#66635B]">
-                      {micState === "listening" ? "Recording (tap to pause)" : "Tap to speak"}
+                      {micState === "listening" ? "Tap to stop and review" : micState === "finishing" ? "Finishing..." : "Tap to speak"}
                     </span>
                   </div>
                 )}
@@ -1019,7 +1067,8 @@ export function InterviewLiveScreen({
                   <textarea
                     id="voice-transcript-box"
                     rows={4}
-                    value={userAnswer}
+                    readOnly={micState === "finishing" || submitting}
+                  value={userAnswer}
                     onChange={(e) => {
                       setUserAnswer(e.target.value);
                       finalAnswerRef.current = e.target.value;
@@ -1034,7 +1083,7 @@ export function InterviewLiveScreen({
                 variant="primary"
                 className="w-full"
                 onClick={handleSubmitAnswer}
-                disabled={!userAnswer.trim() || submitting || questionLoading || !currentQuestion}
+                disabled={busyMic || !userAnswer.trim() || submitting || questionLoading || !currentQuestion}
               >
                 {submitting ? (
                   <>
@@ -1059,6 +1108,7 @@ export function InterviewFeedbackScreen({
   user,
   question,
   evaluation,
+  mode,
   questionNumber,
   onNextQuestion,
 }: {
@@ -1066,6 +1116,7 @@ export function InterviewFeedbackScreen({
   user: User | null;
   question: string;
   evaluation: EvaluationResult | null;
+  mode: string;
   questionNumber: number;
   onNextQuestion: () => void;
 }) {
@@ -1085,6 +1136,17 @@ export function InterviewFeedbackScreen({
   // Normalize BOTH array feedback (HR) and structured object feedback (Technical/Project) safely
   const isObjFeedback = evaluation.feedback && !Array.isArray(evaluation.feedback);
   const techFeedback = isObjFeedback ? (evaluation.feedback as TechnicalFeedbackObject) : null;
+  const isHr = mode === "hr";
+  const dimensions = evaluation.dimensions ?? {};
+  const categories = isHr ? {
+    starCompleteness: "STAR structure", ownershipDemonstrated: "Personal contribution",
+    specificity: "Specific examples", competencyRelevance: "Relevance",
+    professionalism: "Professional wording", communication: "Communication"
+  } : {
+    correctness: "Technical accuracy", completeness: "Coverage", conceptualDepth: "Conceptual depth",
+    reasoning: "Reasoning", practicalUnderstanding: "Practical application",
+    clarity: "Clarity", communication: "Communication"
+  };
   const arrayFeedback = Array.isArray(evaluation.feedback) ? evaluation.feedback : [];
 
   return (
@@ -1101,11 +1163,22 @@ export function InterviewFeedbackScreen({
 
         {/* Scores */}
         <Panel className="p-6 space-y-4">
-          <h2 className="text-base font-bold text-[#24231F]">Score Summary</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <ScoreBar label="Technical Accuracy / Content" value={evaluation.technicalScore ?? 0} tone="accent" />
-            <ScoreBar label="Communication Clarity" value={evaluation.communicationScore ?? 0} tone="success" />
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-[#24231F]">Your answer</h2>
+            {evaluation.overallScore != null && <strong className="text-lg">Overall {evaluation.overallScore}/100</strong>}
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {!isHr && <ScoreBar label="Technical knowledge" value={evaluation.technicalScore} tone="accent" />}
+            <ScoreBar label={isHr ? "Professional communication" : "Communication & clarity"} value={evaluation.communicationScore} tone="success" />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#E5E0D8] pt-4">
+            {Object.entries(categories).map(([key, label]) => Number.isFinite(dimensions[key]) && (
+              <ScoreBar key={key} label={label} value={dimensions[key]} tone="charcoal" />
+            ))}
+          </div>
+          <p className="text-xs leading-relaxed text-[#66635B]">
+            The overall score weights each skill separately. Communication reflects the wording and structure of your submitted answer. Accent and pronunciation are excluded.
+          </p>
         </Panel>
 
         {/* Technical Covered vs Missing Concepts */}
@@ -1344,12 +1417,12 @@ export function InterviewSummaryScreen({
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Panel className="p-6 space-y-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#66635B]">Technical Score</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#66635B]">{mode === "hr" ? "Behavioral Score" : "Technical Score"}</p>
                 <div className="font-['JetBrains_Mono'] text-4xl font-bold text-[#24231F]">
                   {techScore}
                   <span className="text-lg text-[#8C887E]">/100</span>
                 </div>
-                <ScoreBar label="Content Accuracy" value={techScore} tone="accent" />
+                <ScoreBar label={mode === "hr" ? "Behavioral response" : "Content Accuracy"} value={techScore} tone="accent" />
               </Panel>
 
               <Panel className="p-6 space-y-3">

@@ -119,6 +119,28 @@ export function AtsAuditModal({
                 </div>
               </div>
 
+              {report.interviewEvidence && (
+                <section className="rounded-xl border border-[#E2DED4] bg-white p-5 space-y-3">
+                  <h3 className="font-bold">Interview evidence {report.interviewEvidence.score !== null && (
+                    <span>{report.interviewEvidence.score}/100</span>
+                  )}</h3>
+                  {report.interviewEvidence.count ? (
+                    <>
+                      <p className="text-sm text-[#66635B]">
+                        This writing check looks for English phrases in distinct project and experience bullets.
+                        Each category counts equally. It can miss context and cannot predict hiring decisions.
+                      </p>
+                      {report.interviewEvidence.checks.map(check => (
+                        <div key={check.label} className="text-sm">
+                          <strong>{check.label} ({check.matches}/{report.interviewEvidence!.count})</strong>
+                          {check.matches < report.interviewEvidence!.count && <p>{check.tip}</p>}
+                        </div>
+                      ))}
+                    </>
+                  ) : <p>Add project or experience bullets to get feedback.</p>}
+                </section>
+              )}
+
               {/* Extracted Contact Fields */}
               <div className="bg-[#FAF8F5] border border-[#E5E0D8] rounded-xl p-4">
                 <h3 className="text-xs font-bold text-[#66635B] uppercase tracking-wider mb-3 font-['JetBrains_Mono']">

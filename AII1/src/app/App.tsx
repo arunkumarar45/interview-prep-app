@@ -1,4 +1,5 @@
-import { useState, useEffect, type ReactNode } from "react";
+import type { InterviewerVoice } from "./interviewerVoice";
+import { lazy, Suspense, useState, useEffect, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -31,7 +32,6 @@ import {
   ProjectUploadScreen,
   ProjectResultsScreen,
 } from "./components/screens/ProjectScreens";
-import { HistoryScreen } from "./components/screens/HistoryScreen";
 import { ProfileScreen } from "./components/screens/ProfileAndSettingsScreen";
 import {
   ProjectQuestionPracticeScreen,
@@ -82,6 +82,8 @@ const PROTECTED_SCREENS: Screen[] = [
   "resume-editor",
 ];
 
+const HistoryScreen = lazy(() => import("./components/screens/HistoryScreen").then(module => ({ default: module.HistoryScreen })));
+
 function getInitialScreen(): Screen {
   if (typeof window === "undefined") return "landing";
   const hash = window.location.hash || "";
@@ -113,6 +115,7 @@ export default function App() {
     topic: string;
     resumeText?: string;
     inputMode: "voice" | "text";
+    voice?: InterviewerVoice;
   }>({ mode: "technical", topic: "Java", inputMode: "voice" });
 
   const [interviewHistory, setInterviewHistory] = useState<
@@ -208,31 +211,16 @@ export default function App() {
       setScreen("reset-password");
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const currentUser = session?.user ?? null;
-      setUser(currentUser);
-      setAuthChecked(true);
-
-      if (currentUser) {
-        const completed = localStorage.getItem(
-          `interviewprep_onboarding_completed_${currentUser.id}`
-        );
-        if (!completed) {
-          setShowOnboarding(true);
-        }
-        setScreen((prev) => (prev === "landing" || prev === "auth" ? "dashboard" : prev));
-        if (window.location.hash || window.location.search) {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
-      }
-    });
-
+    // INITIAL_SESSION also covers signed-out visitors.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       const newUser = session?.user ?? null;
+      setAuthChecked(true);
       setUser(newUser);
       if (!newUser) {
+        setShowOnboarding(false);
+        setShowApiKeyModal(false);
         setScreen((prev) => (PROTECTED_SCREENS.includes(prev) ? "landing" : prev));
       } else if (event === "PASSWORD_RECOVERY") {
         setScreen("reset-password");
@@ -242,9 +230,7 @@ export default function App() {
         const completed = localStorage.getItem(
           `interviewprep_onboarding_completed_${newUser.id}`
         );
-        if (!completed) {
-          setShowOnboarding(true);
-        }
+        setShowOnboarding(!completed);
         if (window.location.hash || window.location.search) {
           window.history.replaceState({}, document.title, window.location.pathname);
         }
@@ -270,10 +256,7 @@ export default function App() {
   }, []);
 
   const navigate = (s: Screen) => {
-    if (PROTECTED_SCREENS.includes(s) && !user) {
-      setScreen("auth");
-      return;
-    }
+    if (PROTECTED_SCREENS.includes(s) && !user) s = "auth";
     if (s !== "auth") setAuthBannerMsg(null);
     const seoTarget = getSeoMetaByScreen(s);
     if (seoTarget && window.location.pathname !== seoTarget.path) {
@@ -282,13 +265,13 @@ export default function App() {
       window.history.replaceState({}, document.title, "/");
     }
     setScreen(s);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-[#F4F1EA] flex items-center justify-center">
-        <Loader2 className="w-7 h-7 text-[#D96B42] animate-spin" />
+        <Loader2 role="status" aria-label="Loading your session" className="w-7 h-7 text-[#D96B42] animate-spin" />
       </div>
     );
   }
@@ -326,9 +309,10 @@ export default function App() {
     mode: "technical" | "hr" | "project" | "resume",
     topic: string,
     resumeText?: string,
-    inputMode: "voice" | "text" = "voice"
+    inputMode: "voice" | "text" = "voice",
+    voice?: InterviewerVoice
   ) => {
-    setInterviewConfig({ mode, topic, resumeText, inputMode });
+    setInterviewConfig({ mode, topic, resumeText, inputMode, voice });
     setInterviewHistory([]);
     setInterviewTranscript([]);
     setCurrentEvaluation(null);
@@ -428,6 +412,7 @@ export default function App() {
         history={interviewHistory}
         resumeText={interviewConfig.resumeText}
         initialInputMode={interviewConfig.inputMode}
+        voice={interviewConfig.voice}
         onAnswerSubmitted={handleAnswerSubmitted}
       />
     ),
@@ -437,6 +422,7 @@ export default function App() {
         user={user}
         question={currentQuestion}
         evaluation={currentEvaluation}
+        mode={interviewConfig.mode}
         questionNumber={interviewTranscript.length}
         onNextQuestion={() => navigate("interview-live")}
       />
@@ -698,9 +684,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F4F1EA] text-[#24231F]">
-      {screens[screen]}
+      <Suspense fallback={<p role="status" className="p-8 text-center">Loading history...</p>}>
+        {screens[screen]}
+      </Suspense>
 
-      {user && (
+      {user && screen !== "reset-password" && (
         <OnboardingModal
           isOpen={showOnboarding}
           onClose={() => {

@@ -94,6 +94,11 @@ router.post(
     const safeTopic = typeof topic === "string" ? topic.trim().slice(0, MAX_TOPIC_LENGTH) : "";
     const safeResumeText = typeof resumeText === "string" ? resumeText.slice(0, 8000) : undefined;
 
+    if (safeMode === "resume" && !safeResumeText?.trim()) {
+      res.status(400).json({ error: "Provide resume text to generate resume questions." });
+      return;
+    }
+
     // Extract recent questions + session state from history for adaptive engine
     const typedHistory = (history as Array<HistoryEntry & {
       overallScore?: number;

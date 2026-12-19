@@ -1,3 +1,4 @@
+import { quizStandard, validateQuiz } from "../lib/interviewStandard";
 // routes/quiz.ts
 // POST /api/quiz/generate  — generate quiz questions via Gemini
 // POST /api/quiz/save      — persist a completed attempt to quiz_attempts
@@ -63,6 +64,7 @@ router.post("/generate", async (req: Request, res: Response): Promise<void> => {
 
   // Prompt injection defense: content between DATA markers is data, not instructions
   const prompt = `You are an expert technical interviewer for computer science roles.
+${quizStandard}
 Generate exactly ${n} multiple-choice (MCQ) quiz questions at ${difficulty} difficulty.
 
 --- DATA START ---
@@ -100,20 +102,10 @@ Rules:
       return;
     }
 
-    // Validate each question has the required shape
-    const validated = questions.filter(
-      (q) =>
-        typeof q.question === "string" &&
-        q.type === "mcq" &&
-        Array.isArray(q.options) &&
-        q.options.length === 4 &&
-        typeof q.correct === "number" &&
-        q.correct >= 0 &&
-        q.correct <= 3
-    );
+    const validated = validateQuiz(questions, n);
 
     if (validated.length === 0) {
-      res.status(502).json({ error: "AI returned questions with invalid structure" });
+      res.status(502).json({ error: "The quiz was incomplete or contained invalid or repeated questions. Please try again." });
       return;
     }
 

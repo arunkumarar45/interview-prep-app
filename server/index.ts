@@ -181,7 +181,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ status: "ok", timestamp: new Date().toISOString() });
+  res.json({ status: "ok", timestamp: new Date().toISOString(), revision: process.env.RENDER_GIT_COMMIT?.slice(0, 12) });
 });
 
 // ─── Route mounts ─────────────────────────────────────────────────────────────
