@@ -85,7 +85,7 @@ router.post(
       res.status(400).json({ error: `topic must be a string under ${MAX_TOPIC_LENGTH} characters` });
       return;
     }
-    if (!Array.isArray(history)) {
+    if (!Array.isArray(history) || history.some(h => !h || typeof h !== "object" || Array.isArray(h))) {
       res.status(400).json({ error: "history must be an array" });
       return;
     }

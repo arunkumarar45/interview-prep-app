@@ -139,6 +139,10 @@ router.post("/save", async (req: Request, res: Response): Promise<void> => {
     res.status(400).json({ error: "questions must be a non-empty array" });
     return;
   }
+  if (questions.some(q => !q || typeof q !== "object" || Array.isArray(q))) {
+    res.status(400).json({ error: "Each question must be an object" });
+    return;
+  }
   if (questions.length > 20) {
     res.status(400).json({ error: "questions array must not exceed 20 items" });
     return;

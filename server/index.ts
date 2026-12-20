@@ -7,7 +7,7 @@ import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "node:crypto";
 import { requireAuth } from "./middleware/auth";
 import { supabaseAdmin } from "./lib/supabase";
 import quizRouter from "./routes/quiz";
@@ -94,7 +94,7 @@ declare global {
 }
 
 app.use((req: Request, res: Response, next: NextFunction) => {
-  req.requestId = uuidv4();
+  req.requestId = randomUUID();
   req.startTime = Date.now();
   // Echo requestId back so clients and APM tools can correlate errors
   res.setHeader("X-Request-Id", req.requestId);
@@ -197,7 +197,7 @@ app.use("/api/ai", requireAuth, aiCredentialsRouter);
 
 // ─── DELETE /api/account ──────────────────────────────────────────────────────
 // GDPR: Hard-deletes the authenticated user and all their data.
-// Deletes records across all user-owned tables as defense-in-depth, then deletes auth user.
+// Auth deletion cascades through the account records in one database transaction.
 // Rate-limited to 3 requests/hour per user to prevent abuse.
 
 const accountDeleteLimiter = rateLimit({
@@ -222,19 +222,8 @@ app.delete(
     }
 
     try {
-      // 1. Explicitly delete user rows across all application tables as defense-in-depth
-      await Promise.allSettled([
-        supabaseAdmin.from("quiz_attempts").delete().eq("user_id", userId),
-        supabaseAdmin.from("interview_sessions").delete().eq("user_id", userId),
-        supabaseAdmin.from("resumes").delete().eq("user_id", userId),
-        supabaseAdmin.from("competency_scores").delete().eq("user_id", userId),
-        supabaseAdmin.from("misconceptions").delete().eq("user_id", userId),
-        supabaseAdmin.from("ai_credentials").delete().eq("user_id", userId),
-        supabaseAdmin.from("ai_usage").delete().eq("user_id", userId),
-        supabaseAdmin.from("learning_events").delete().eq("user_id", userId),
-      ]);
-
-      // 2. deleteUser removes auth.users row
+      // The database removes dependent records in the Auth deletion transaction.
+      // If a constraint blocks deletion, the user's existing history stays intact.
       const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
 
       if (error) {

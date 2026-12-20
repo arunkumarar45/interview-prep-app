@@ -476,13 +476,19 @@ Output ONLY the JSON object.`;
       { operation: "project/evaluate-question" }
     );
 
+    const required = ["correctness", "completeness", "depth", "clarity"];
+    if (!Number.isFinite(result?.overallScore) ||
+        !required.every(key => Number.isFinite(result.dimensions?.[key]))) {
+      res.status(502).json({ error: "Evaluation was incomplete. Please retry." });
+      return;
+    }
     res.json({
-      overallScore: typeof result.overallScore === "number" ? Math.min(100, Math.max(0, result.overallScore)) : 70,
-      dimensions: result.dimensions || { correctness: 70, completeness: 70, depth: 70, clarity: 70 },
+      overallScore: Math.min(100, Math.max(0, result.overallScore)),
+      dimensions: Object.fromEntries(required.map(key => [key, Math.min(100, Math.max(0, result.dimensions[key]))])),
       coveredPoints: Array.isArray(result.coveredPoints) ? result.coveredPoints : [],
       missingPoints: Array.isArray(result.missingPoints) ? result.missingPoints : [],
       unsupportedClaims: Array.isArray(result.unsupportedClaims) ? result.unsupportedClaims : [],
-      feedback: Array.isArray(result.feedback) ? result.feedback : ["Good attempt."],
+      feedback: Array.isArray(result.feedback) ? result.feedback : [],
       modelAnswer: typeof result.modelAnswer === "string" ? result.modelAnswer : "",
       followUpQuestion: typeof result.followUpQuestion === "string" ? result.followUpQuestion : "How would you improve this implementation?",
     });
@@ -575,9 +581,15 @@ Output ONLY the JSON object.`;
       { operation: "project/evaluate-pitch" }
     );
 
+    const required = ["structure", "clarity", "simplicity", "technicalCorrectness", "ownership"];
+    if (!Number.isFinite(result?.overallScore) ||
+        !required.every(key => Number.isFinite(result.dimensions?.[key]))) {
+      res.status(502).json({ error: "Evaluation was incomplete. Please retry." });
+      return;
+    }
     res.json({
-      overallScore: typeof result.overallScore === "number" ? Math.min(100, Math.max(0, result.overallScore)) : 70,
-      dimensions: result.dimensions || { structure: 70, clarity: 70, simplicity: 70, technicalCorrectness: 70, ownership: 70 },
+      overallScore: Math.min(100, Math.max(0, result.overallScore)),
+      dimensions: Object.fromEntries(required.map(key => [key, Math.min(100, Math.max(0, result.dimensions[key]))])),
       whatWasGood: Array.isArray(result.whatWasGood) ? result.whatWasGood : [],
       whatWasUnclear: Array.isArray(result.whatWasUnclear) ? result.whatWasUnclear : [],
       whatWasTooComplex: Array.isArray(result.whatWasTooComplex) ? result.whatWasTooComplex : [],

@@ -13,7 +13,7 @@ import { standard, hasResumeEvidence } from "./interviewStandard";
 // The route returns only blueprint.questionText to the client.
 // The blueprint is stored server-side — client never sees expectedConcepts.
 
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./supabase";
 import { getProviderForUser, callWithUsageTracking } from "./ai/AIProviderRouter";
 import { decideNextQuestion } from "./adaptiveEngine";
@@ -467,7 +467,7 @@ export async function generateQuestion(
   }
 
   // 8. Build the full blueprint object
-  const questionId = uuidv4();
+  const questionId = randomUUID();
   const blueprint: QuestionBlueprint = {
     questionId,
     domain: mode,

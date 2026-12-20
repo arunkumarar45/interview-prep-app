@@ -68,7 +68,7 @@ export class GeminiProvider implements AIProvider {
       const response = await this.client.models.generateContent({
         model: this.model,
         contents: prompt,
-        config: { responseMimeType: "application/json" },
+        config: { abortSignal: controller.signal, responseMimeType: "application/json" },
       });
       return response.text ?? "";
     } catch (err: unknown) {
@@ -98,7 +98,6 @@ export class GeminiProvider implements AIProvider {
                 level: "WARN",
                 provider: "gemini",
                 message: "Malformed JSON — retrying with stricter prompt",
-                rawExcerpt: raw.slice(0, 200),
               })
             );
             const strictPrompt =
@@ -111,12 +110,12 @@ export class GeminiProvider implements AIProvider {
               return parseJSON<T>(raw2);
             } catch {
               throw new Error(
-                `GeminiProvider: malformed JSON after retry. Excerpt: ${raw2.slice(0, 300)}`
+                `GeminiProvider: malformed JSON after retry`
               );
             }
           }
           throw new Error(
-            `GeminiProvider: malformed JSON on attempt ${attempt}. Excerpt: ${raw.slice(0, 300)}`
+            `GeminiProvider: malformed JSON on attempt ${attempt}`
           );
         }
       } catch (err: unknown) {
