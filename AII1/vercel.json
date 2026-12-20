@@ -6,7 +6,7 @@
     { "source": "/resume-analyzer", "destination": "/resume-analyzer.html" },
     { "source": "/technical-interview-practice", "destination": "/technical-interview-practice.html" },
     { "source": "/project-interview-preparation", "destination": "/project-interview-preparation.html" },
-    { "source": "/((?!ai-mock-interview|resume-analyzer|technical-interview-practice|project-interview-preparation|robots\\.txt|sitemap\\.xml|favicon\\.svg|og-image\\.svg|interviewprep-.*\\.svg|.*\\..*).*)", "destination": "/" }
+    { "source": "/((?!mobile-privacy|delete-account|ai-mock-interview|resume-analyzer|technical-interview-practice|project-interview-preparation|robots\\.txt|sitemap\\.xml|favicon\\.svg|og-image\\.svg|interviewprep-.*\\.svg|.*\\..*).*)", "destination": "/" }
   ],
   "headers": [
     {
