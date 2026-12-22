@@ -369,7 +369,8 @@ export async function generateQuestion(
   topic: string,
   recentQuestions: string[],
   sessionState?: SessionState,
-  resumeText?: string
+  resumeText?: string,
+  level: "fresher" | "adaptive" = "fresher"
 ): Promise<GeneratedQuestion> {
   // 1. Load competency scores for this user+domain
   const { data: scoreRows } = await supabaseAdmin
@@ -437,6 +438,20 @@ export async function generateQuestion(
     adaptiveContext.targetDifficulty = "hard";
   }
 
+  // A fresher round stays introductory even after a high score.
+  if (level === "fresher") {
+    adaptiveContext = {
+      reasonType: "new_competency", targetDifficulty: "easy",
+      targetCompetency: "fundamentals", reason: "First job interview practice",
+    };
+  }
+  const guidance = level === "adaptive" ? standard : `Fresher level throughout this round. Assume a student applying for their first job.
+Ask ONE short question in plain English about ONE basic concept. Aim for 15 words or fewer.
+Choose a different fundamental on each turn. No follow-up clauses, trade-offs, obscure APIs, scaling, architecture or professional experience.
+Technical: ask for a definition, purpose or small example. For Java exceptions ask "What does a catch block do in Java?" For coding use a tiny loop or array task.
+HR: allow coursework, clubs or a personal example. Resume/project: ask what the candidate built or how they used one listed tool. Use only supplied facts.
+Make the expected concepts simple parts of the same answer. A few clear sentences or a small correct code sample should earn full credit.`;
+
   // 4. Get AI provider for user
   const { provider, isByok } = await getProviderForUser(userId);
 
@@ -456,7 +471,7 @@ export async function generateQuestion(
     userId,
     provider,
     isByok,
-    prompt + "\n" + standard + "\nAsk one focused question in 1-2 sentences, answerable in 60-90 seconds. Use three core criteria directly implied by the question. Accept equivalent reasoning.",
+    prompt + "\n" + guidance + "\nUse three core criteria directly implied by the question. Accept equivalent reasoning.",
     { operation: "interview/question" }
   );
 

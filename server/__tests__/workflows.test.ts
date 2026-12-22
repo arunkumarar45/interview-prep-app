@@ -70,6 +70,12 @@ test.each([null,[],[{}]])("incomplete quiz %#",async response=>{
  mockReply=response;
  await post("/quiz/generate",quizOptions,502);
 });
+test("only explicit adaptive mode permits a harder opening question",async()=>{
+ mockReply={category:"Java",subtopic:"Classes",questionType:"conceptual",questionText:"What is a class in Java?",expectedConcepts:["type","fields","methods"],rubric:[{weight:100}]};
+ await post("/interview/question",{mode:"technical",level:"unknown"},400);
+ const result=await post("/interview/question",{mode:"technical",level:"adaptive"});
+ expect(result.difficulty).toBe("medium");
+});
 test("resume question storage failure never returns an unusable id", async()=>{
  const resumeText="Built an inventory service using PostgreSQL and Redis.";
  mockReply={category:"Design",subtopic:"Caching",questionType:"scenario",questionText:"Why did you choose Redis?",
@@ -83,7 +89,8 @@ test.each(["hr","technical","resume","project"])("%s interview lifecycle",async 
  const resumeText="Built an inventory service using PostgreSQL and Redis.";
  mockReply={category:"Design",subtopic:"Caching",questionType:"scenario",questionText:"Why did you choose Redis?",
  expectedConcepts:["latency","TTL","invalidation"],rubric:[{weight:100}],sourceEvidence:[{file:"resume",snippet:resumeText}]};
- const {question}=await post("/interview/question",{mode,resumeText});
+ const {question,difficulty}=await post("/interview/question",{mode,resumeText});
+ expect(difficulty).toBe("easy");
  expect(question).toContain("Redis");
  expect(mockDb.insert).toHaveBeenCalledWith(expect.objectContaining({user_id:"demo",question_text:question}));
  mockReply={dimensions:{communication:80,correctness:90},coveredConcepts:["TTL"],misconceptions:[],starStructure:{action:true}};

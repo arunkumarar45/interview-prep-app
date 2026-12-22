@@ -69,9 +69,10 @@ export interface TranscriptEntry {
 router.post(
   "/question",
   async (req: Request, res: Response): Promise<void> => {
-    const { mode, topic, history = [], resumeText } = req.body as {
+    const { mode, topic, history = [], resumeText, level = "fresher" } = req.body as {
       mode?: unknown;
       topic?: unknown;
+      level?: unknown;
       history?: unknown;
       resumeText?: unknown;
     };
@@ -79,6 +80,10 @@ router.post(
     // Runtime validation
     if (typeof mode !== "string" || !VALID_MODES.has(mode)) {
       res.status(400).json({ error: "mode must be one of: technical, hr, project, resume" });
+      return;
+    }
+    if (level !== "fresher" && level !== "adaptive") {
+      res.status(400).json({ error: "Choose fresher or adaptive practice." });
       return;
     }
     if (topic !== undefined && (typeof topic !== "string" || topic.length > MAX_TOPIC_LENGTH)) {
@@ -132,7 +137,8 @@ router.post(
         safeTopic || "general",
         recentQuestions,
         sessionState,
-        safeResumeText
+        safeResumeText,
+        level
       );
 
       // Return: question text + metadata for client, questionId for evaluation linkage
