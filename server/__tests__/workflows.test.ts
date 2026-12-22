@@ -12,6 +12,7 @@ import AdmZip from "adm-zip";
 
 jest.mock("../lib/supabase",()=>({supabaseAdmin:{from:()=>mockDb}}));
 jest.mock("../lib/ai/AIProviderRouter",()=>({
+  NoApiKeyError:class extends Error {}, InvalidApiKeyError:class extends Error {},
   getProviderForUser:async()=>({provider:{model:"fixture"},isByok:true}),
   callWithUsageTracking:()=>mockReply
 }));
@@ -68,6 +69,15 @@ test("quiz generation, completion and scoring",async()=>{
 test.each([null,[],[{}]])("incomplete quiz %#",async response=>{
  mockReply=response;
  await post("/quiz/generate",quizOptions,502);
+});
+test("resume question storage failure never returns an unusable id", async()=>{
+ const resumeText="Built an inventory service using PostgreSQL and Redis.";
+ mockReply={category:"Design",subtopic:"Caching",questionType:"scenario",questionText:"Why did you choose Redis?",
+ expectedConcepts:["latency","TTL","invalidation"],rubric:[{weight:100}],sourceEvidence:[{file:"resume",snippet:resumeText}]};
+ mockDb.insert.mockResolvedValueOnce({error:{message:"fixture failure"}});
+ const response=await post("/interview/question",{mode:"resume",resumeText},502);
+ expect(response).not.toHaveProperty("questionId");
+ expect(JSON.stringify(response)).not.toContain("fixture failure");
 });
 test.each(["hr","technical","resume","project"])("%s interview lifecycle",async mode=>{
  const resumeText="Built an inventory service using PostgreSQL and Redis.";

@@ -300,7 +300,7 @@ Return a JSON object with this EXACT shape:
   "category": "Project Defense",
   "subtopic": string,           // e.g. "API Architecture", "Database Schema", "Authentication & Security"
   "difficulty": "${adaptiveContext.targetDifficulty}",
-  "questionType": "system_design", // or architecture, security, debugging, trade_off
+  "questionType": "system_design", // or security, debugging, trade_off
   "questionText": string,       // specific open-ended question about implementation choices, trade-offs, or scaling in THIS project
   "expectedConcepts": string[], // 3 concrete implementation details or architectural trade-offs an author of this project should explain
   "commonMistakes": string[],   // 2-4 superficial answers or hand-waving patterns
@@ -488,8 +488,7 @@ export async function generateQuestion(
     promptVersion: PROMPT_VERSION,
   };
 
-  // 9. Store blueprint in question_bank (fire-and-forget — don't block response)
-  supabaseAdmin
+  const { error: storageError } = await supabaseAdmin
     .from("question_bank")
     .insert({
       id: questionId,
@@ -506,19 +505,8 @@ export async function generateQuestion(
       source_evidence: blueprint.sourceEvidence,
       model_version: blueprint.modelVersion,
       prompt_version: blueprint.promptVersion,
-    })
-    .then(({ error }) => {
-      if (error) {
-        console.warn(
-          JSON.stringify({
-            level: "WARN",
-            message: "Failed to store question blueprint",
-            questionId,
-            supabaseError: error.message?.slice(0, 100),
-          })
-        );
-      }
     });
+  if (storageError) throw new Error("Question could not be saved.");
 
   return { blueprint, adaptiveContext };
 }
