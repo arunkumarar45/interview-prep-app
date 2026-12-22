@@ -493,6 +493,7 @@ export async function generateQuestion(
     .from("question_bank")
     .insert({
       id: questionId,
+      user_id: userId,
       domain: blueprint.domain,
       category: blueprint.category,
       subtopic: blueprint.subtopic,

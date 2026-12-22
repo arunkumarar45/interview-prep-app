@@ -75,6 +75,7 @@ test.each(["hr","technical","resume","project"])("%s interview lifecycle",async 
  expectedConcepts:["latency","TTL","invalidation"],rubric:[{weight:100}],sourceEvidence:[{file:"resume",snippet:resumeText}]};
  const {question}=await post("/interview/question",{mode,resumeText});
  expect(question).toContain("Redis");
+ expect(mockDb.insert).toHaveBeenCalledWith(expect.objectContaining({user_id:"demo",question_text:question}));
  mockReply={dimensions:{communication:80,correctness:90},coveredConcepts:["TTL"],misconceptions:[],starStructure:{action:true}};
  const result=await post("/interview/evaluate",{mode,question,userAnswer:"I used a short TTL."});
  expect(result.overallScore).toEqual(expect.any(Number));
@@ -141,6 +142,7 @@ test.each(["technical","hr"])("evaluate %s with a saved rubric",async mode=>{
  mockReply={dimensions:{communication:88},misconceptions:[{belief:"all fast",correction:"measure latency"}],missingConcepts:["metrics"],incorrectConcepts:[],vagueClaimsDetected:["fast"],betterAnswerOutline:"Explain",strongInterviewAnswer:"Measured",improvedAnswerOutline:"Outline",followUpQuestion:"Why?",suggestedFollowUp:"How?",competencyScores:{ownership:90},feedback:mode==="hr"?["Clear"]:{strengths:["Good"]}};
  const result=await post("/interview/evaluate",{mode,question:"What was the impact?",questionId:"example",userAnswer:"It was fast."});
  expect(result.overallScore).toEqual(expect.any(Number));
+ expect(mockDb.eq.mock.calls.slice(0,2)).toEqual([["user_id","demo"],["id","example"]]);
  expect(mockDb.upsert).toHaveBeenCalledWith(expect.objectContaining({attempts:1}),expect.anything());
 });
 test("adaptive history with a mix of legacy and new scores",async()=>{

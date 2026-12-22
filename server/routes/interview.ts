@@ -191,6 +191,7 @@ router.post(
       const { data } = await supabaseAdmin
         .from("question_bank")
         .select("*")
+        .eq("user_id", req.userId)
         .eq("id", questionId.trim())
         .maybeSingle();
 
